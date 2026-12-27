@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import type { PoolConfig } from 'pg';
+import { Client, type PoolConfig } from 'pg';
 
 import { PrismaClient } from '../../generated/prisma/client';
 
@@ -94,6 +94,21 @@ export function poolConfigFor(kind: DatabaseClientKind, connectionString: string
  */
 export function createPrismaClient(kind: DatabaseClientKind, connectionString: string): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg(poolConfigFor(kind, connectionString)) });
+}
+
+/**
+ * Opens one connection with the settings of the pool and closes it, and lets the driver's own error through: Prisma's adapter replaces a network failure by
+ * its own kind and drops the Node code (`ENOTFOUND`, `ECONNREFUSED`), which the migration pre-flight reports (DEF-243). The caller never prints the message.
+ */
+export async function probeConnection(kind: DatabaseClientKind, connectionString: string): Promise<void> {
+  const client = new Client(poolConfigFor(kind, connectionString));
+  // A server that drops the connection later emits an event; without a listener it would end the process.
+  client.on('error', () => undefined);
+  try {
+    await client.connect();
+  } finally {
+    await client.end().catch(() => undefined);
+  }
 }
 
 /** The kinds that live for the whole life of a process and so share one client. A script closes its own. */

@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process';
+import { connect, createServer, type AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { Client } from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { POOL_SETTINGS, probeConnection } from '../../../src/server/repositories/prisma-client';
 import { createEmptyScratchDatabase, type ScratchDatabase } from '../../support/scratch-database';
 
 /**
@@ -77,6 +79,26 @@ async function withOwner<T>(action: (client: Client) => Promise<T>): Promise<T> 
   }
 }
 
+/**
+ * Waits until the running pre-flight has finished a reading of the locks, and fails if the process ends first. Its session is of the owner role, so an
+ * owner observer sees its state and its last statement.
+ */
+async function waitForReading(running: Promise<ProcessResult>): Promise<void> {
+  let ended: ProcessResult | undefined;
+  void running.then((result) => (ended = result));
+  await withOwner(async (observer) => {
+    for (;;) {
+      const { rows } = await observer.query(
+        `SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND application_name = $1 AND state = 'idle' AND query LIKE '%pg_locks%'`,
+        [POOL_SETTINGS.script.applicationName],
+      );
+      if (rows.length > 0) return;
+      if (ended !== undefined) throw new Error(`The pre-flight ended before a reading was seen:\n${ended.output}`);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  });
+}
+
 /** A session that has read the probe table inside a transaction and stays idle, under the given URL. */
 async function openHolder(url: string, applicationName: string = HOLDER_APPLICATION): Promise<Holder> {
   const client = new Client({ connectionString: url, application_name: applicationName });
@@ -87,6 +109,31 @@ async function openHolder(url: string, applicationName: string = HOLDER_APPLICAT
   const holder = { client, pid: rows[0]?.pid ?? 0 };
   holders.push(holder);
   return holder;
+}
+
+/**
+ * A port in front of the scratch database that drops its first `drops` connections and then passes the rest on: what a private network does to a container
+ * that has only just started (DEF-243). Counted in connections, not in time, so the run is the same on a slow machine.
+ */
+async function lateDatabase(drops: number): Promise<{ readonly url: string; readonly close: () => Promise<void> }> {
+  const target = new URL(scratch().ownerUrl);
+  let seen = 0;
+  const server = createServer((incoming) => {
+    seen += 1;
+    if (seen <= drops) {
+      incoming.destroy();
+      return;
+    }
+    const outgoing = connect(Number(target.port || '5432'), target.hostname);
+    incoming.on('error', () => outgoing.destroy());
+    outgoing.on('error', () => incoming.destroy());
+    incoming.pipe(outgoing).pipe(incoming);
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const url = new URL(target);
+  url.hostname = '127.0.0.1';
+  url.port = String((server.address() as AddressInfo).port);
+  return { url: url.href, close: () => new Promise((resolve) => server.close(() => resolve())) };
 }
 
 async function migrationHistoryExists(): Promise<boolean> {
@@ -186,11 +233,16 @@ describe('migrate-preflight over a holder of another role (DL-951 C1; AC-667-4)'
 });
 
 describe('migrate-preflight on a normal moment (AC-667-5)', { timeout: TEST_TIMEOUT_MILLISECONDS }, () => {
-  it('(b) passes when the holder commits within 2 s', async () => {
+  it('(b) reads the holder, waits, and passes when it commits within 2 s', async () => {
     const holder = await openHolder(scratch().runtimeUrl);
-    setTimeout(() => void holder.client.query('COMMIT').catch(() => undefined), 1_500);
+    const running = runPreflight([]);
+    // The 1.5 s start only after a reading made while the holder held. A timer from before the process started could end during its start-up, and the
+    // case then never had a holder to see (QLT-01).
+    await waitForReading(running);
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await holder.client.query('COMMIT');
 
-    const result = await runPreflight([]);
+    const result = await running;
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('no other session holds a table lock');
@@ -228,7 +280,7 @@ describe('migrate-preflight --report (AC-667-6)', { timeout: TEST_TIMEOUT_MILLIS
     });
   }
 
-  it('(d) names the failed migration and the session that holds a lock now, takes one reading without waiting, and exits 0', async () => {
+  it('(d) names the failed migration and the session that holds a lock now, does not wait out the window, and exits 0', async () => {
     await leaveFailedMigration('20261230100000_invented_probe');
     const holder = await openHolder(scratch().runtimeUrl);
 
@@ -241,6 +293,35 @@ describe('migrate-preflight --report (AC-667-6)', { timeout: TEST_TIMEOUT_MILLIS
     expect(result.stdout).toContain('prisma migrate resolve --rolled-back 20261230100000_invented_probe;');
     expect(result.stdout).toContain('(DEF-163)');
     expect(result.milliseconds).toBeLessThan(45_000);
+  });
+
+  it('(d1) lists the session that stays and not one caught inside a short transaction, as the portal\'s own pool is while the old release serves (QLT-04)', async () => {
+    await leaveFailedMigration('20261230100000_invented_probe');
+    const stuck = await openHolder(scratch().ownerUrl, 'invented-owner-tool');
+    // It holds a lock on the table nearly all the time, so almost every single reading finds it; no transaction of it lives for the 1 s between two readings.
+    const pool = new Client({ connectionString: scratch().runtimeUrl, application_name: POOL_SETTINGS.app.applicationName });
+    await pool.connect();
+    let busy = true;
+    const transaction = async (): Promise<void> => {
+      await pool.query('BEGIN');
+      await pool.query(`SELECT count(*) FROM "${PROBE_TABLE}"`);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await pool.query('COMMIT');
+    };
+    const loop = (async () => {
+      while (busy) await transaction();
+    })();
+    try {
+      const result = await runPreflight(['--report']);
+
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(`pid ${stuck.pid}   role accucut_owner   application "invented-owner-tool"   tables: ${PROBE_TABLE}`);
+      expect(result.stdout).not.toContain(POOL_SETTINGS.app.applicationName);
+    } finally {
+      busy = false;
+      await loop;
+      await pool.end();
+    }
   });
 
   it('(d2) says "none" when no session holds a lock, and reports the failed migration alone', async () => {
@@ -289,7 +370,35 @@ describe('migrate-preflight cannot read the database (AC-667-6)', { timeout: TES
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('MIGRATIONS NOT STARTED. Nothing was changed.');
     expect(result.stderr).toContain('could not connect to the database');
-    expect(result.output).not.toMatch(/invented-pass|postgresql:\/\/|ECONNREFUSED/);
+    // DEF-243: tried again, then one line with the step, the class and the code; never the driver's message, the host or the URL.
+    expect(result.stderr).toMatch(/\nDiagnostic: step connect, attempts ([2-9]|1[0-2]); Error code=ECONNREFUSED\n/);
+    expect(result.output).not.toMatch(/invented-pass|postgresql:\/\/|127\.0\.0\.1|connect ECONNREFUSED/);
+  });
+
+  it('waits for a database that does not answer at first, says on which attempt it did, and passes (DEF-243)', async () => {
+    const late = await lateDatabase(2);
+    try {
+      const result = await runPreflight([], { MIGRATE_DATABASE_URL: late.url });
+      expect(result.status, result.output).toBe(0);
+      expect(result.stdout).toMatch(/^migrate-preflight: the database answered on attempt 3, after about \d+ s\. The first attempt failed with code (ECONNRESET|EPIPE|CONNECTION_CLOSED)\.\n/);
+      expect(result.stdout).toContain('the migrations may start');
+      expect(result.stderr).toBe('');
+    } finally {
+      await late.close();
+    }
+  });
+
+  it('does not try again when the password is wrong, and names the SQLSTATE only (DEF-243)', async () => {
+    const url = new URL(scratch().ownerUrl);
+    url.password = 'invented-wrong-password';
+    const result = await runPreflight([], { MIGRATE_DATABASE_URL: url.href });
+    expect(result.status, result.output).toBe(1);
+    expect(result.stderr).toMatch(/\nDiagnostic: step connect, attempts 1; (\w+ )?code=28P01\n/);
+    expect(result.output).not.toMatch(/invented-wrong-password|postgresql:\/\/|accucut_owner|password authentication/);
+  });
+
+  it('connects and closes again when the database answers (the probe in this process, for the coverage of src)', async () => {
+    await expect(probeConnection('script', scratch().ownerUrl)).resolves.toBeUndefined();
   });
 
   it('exits 1 and names the missing setting, never a value, when MIGRATE_DATABASE_URL is not set', async () => {
