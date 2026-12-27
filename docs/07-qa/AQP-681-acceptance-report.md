@@ -123,7 +123,7 @@ Strength words: **strong** = the real services on real PostgreSQL assert the out
 
 **Strength: strong** for the server, **medium** for the screen. **Gap:** no single test does O5's exact order (revert to an older checkpoint, change a material price, undo, see the price go back). It follows from two tested facts: the automatic checkpoint holds the master data, and a revert with master data restores it exactly.
 
-The AQP-680 restore rehearsal also reverted an older checkpoint in the running app on an upgraded, restored database (item 4: masters `null`, master and estimate tables identical). That completed record is commit `fe286ecf` on `docs/AQP-1-records-x`; `master` `f15a1c36` still holds the paused one.
+The AQP-680 restore rehearsal also reverted an older checkpoint in the running app on an upgraded, restored database (item 4: masters `null`, master and estimate tables identical). The completed record (`restore-rehearsal-cr03-results-2026-12-25.md`, ACCEPT) reached `master` with `053d203d` (#1234); at `f15a1c36` the file still reads paused.
 
 **Why every older checkpoint that was opened said "Nothing to revert".** From the code (`src/lib/config/revert-plan.ts`, `planConfigurationOnly`): for a checkpoint with no master-data copy the only comparison is its stored fields and formulas against today's. Master data is not looked at. So each one opened holds the same fields and formulas as the preview has now. The same is true of Original configuration (step 17), which is on version 1.
 
@@ -175,8 +175,8 @@ No open item below is a failed step. The DL decides whether to run the hand chec
 | R-2 | No revert that changes fields or formulas was seen by hand (AC-CR3-5 set-up half, 14, O5) | Low / Medium | Save an AT checkpoint, change one formula, then run O3 to O5: an older checkpoint will then differ. Also revert to the AT checkpoint to see a full revert make a new version. Finish with the undo |
 | R-3 | The revert and delete windows and Deleted checkpoints were not run on a phone, although an iPhone was available (P2, P3) | Low / Medium: the Admin could be unable to reach a button on Safari | Run P2 and P3 on the iPhone, a few minutes' work, with the on-screen keyboard open for the password |
 | R-4 | Tablet not run (P4) | Low / Low | Run P4 when a tablet is available; otherwise G8 lists it as a device check not run |
-| R-5 | The completed AQP-680 rehearsal is not on `master` at `f15a1c36`; its check R7 (release notes line) is Not run | Low / Low | Merge the records branch; run R7 when the CR-03 release notes are written (it must say "removed from the portal", never "erased everywhere") |
-| R-6 | Acceptance was given on `e3dcd43f`. Later commits to `f15a1c36` change no checkpoint screen, route or service; in `src/` only the database client (`prisma-client.ts`) differs | Low / Low | The G8 candidate's full regression |
+| R-5 | AQP-680 check R7 (the release notes line) is Not run; the rehearsal is otherwise complete with ACCEPT (`master` `053d203d`) | Low / Low | Run R7 when the CR-03 release notes are written (it must say "removed from the portal", never "erased everywhere") |
+| R-6 | Acceptance was given on `e3dcd43f`. Later commits to `master` `053d203d` change no checkpoint screen, route or service; in `src/` only the database client (`prisma-client.ts`) differs | Low / Low | The G8 candidate's full regression |
 
 Known and unchanged: after a revert the message gives no estimate counts (#1213). Step O7 notes a wording point already on QA's list (the permanent-delete window speaks of a master-data copy that an older checkpoint does not have); it was not re-assessed here and the customer made no comment.
 
