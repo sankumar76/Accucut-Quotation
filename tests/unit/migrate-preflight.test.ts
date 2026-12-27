@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   buildRefusalMessage,
   buildReportMessage,
+  CONNECT_RETRY_BUDGET_MILLISECONDS,
+  CONNECT_RETRY_DELAY_MILLISECONDS,
   DEFAULT_WINDOW_SECONDS,
+  describeFailure,
   EXIT_FAILED,
   EXIT_PASSED,
   EXIT_REFUSED,
@@ -33,18 +36,31 @@ interface Run {
   readonly error: string;
   readonly sleeps: number[];
   readonly samples: number;
+  readonly connects: number;
 }
 
-/** `samples` are the lock rows of the 1st, 2nd, ... reading; the last one repeats. A sample that is an Error is thrown. */
+/**
+ * `samples` are the lock rows of the 1st, 2nd, ... reading; the last one repeats. A sample that is an Error is thrown. `connects` are what the 1st, 2nd, ... attempt to connect throws (`null`: it connects); the
+ * last one repeats. The clock moves only by the sleeps and by `connectMilliseconds` per attempt.
+ */
 async function run(
   samples: ReadonlyArray<ReadonlyArray<LockRow> | Error>,
-  options: { mode?: 'check' | 'report'; windowSeconds?: number; failed?: string | undefined | Error } = {},
+  options: { mode?: 'check' | 'report'; windowSeconds?: number; failed?: string | undefined | Error; connects?: ReadonlyArray<unknown>; connectMilliseconds?: number } = {},
 ): Promise<Run> {
   let samplesTaken = 0;
+  let connectsTried = 0;
+  let clock = 0;
   const sleeps: number[] = [];
   let out = '';
   let error = '';
   const database: PreflightDatabase = {
+    connect: () => {
+      const list = options.connects ?? [null];
+      const next = list[Math.min(connectsTried, list.length - 1)];
+      connectsTried += 1;
+      clock += options.connectMilliseconds ?? 0;
+      return next === null ? Promise.resolve() : Promise.reject(next);
+    },
     sampleLocks: () => {
       const next = samples[Math.min(samplesTaken, samples.length - 1)];
       samplesTaken += 1;
@@ -56,14 +72,16 @@ async function run(
     { mode: options.mode ?? 'check', windowSeconds: options.windowSeconds ?? DEFAULT_WINDOW_SECONDS },
     {
       database,
+      now: () => clock,
       sleep: (milliseconds) => {
+        clock += milliseconds;
         sleeps.push(milliseconds);
         return Promise.resolve();
       },
       output: { out: (text) => (out += text), error: (text) => (error += text) },
     },
   );
-  return { code, out, error, sleeps, samples: samplesTaken };
+  return { code, out, error, sleeps, samples: samplesTaken, connects: connectsTried };
 }
 
 describe('sessionsOf and stillHolding', () => {
@@ -314,5 +332,176 @@ describe('the command line', () => {
       expect(parsed.ok ? '' : parsed.message).toContain('Unknown argument');
       expect(parsed.ok ? '' : parsed.message).not.toContain(argument);
     }
+  });
+});
+
+/** What the drivers throw: an error with a `code`, and a message that holds what must never be printed. */
+const FAKE_URL = 'postgresql://accucut_owner:CHANGE_ME@db.invented.example:5432/accucut';
+const failure = (code: string | undefined, message = `connect failed for ${FAKE_URL}`): Error => Object.assign(new Error(message), code === undefined ? {} : { code });
+const NOT_PRINTED = /CHANGE_ME|postgresql:|db\.invented|accucut_owner|5432|connect failed/;
+
+/** What Prisma throws for a refused query of the pg adapter (read from a run of Prisma 7.10.1; names invented). */
+class PrismaClientKnownRequestError extends Error {
+  readonly code = 'P2010';
+  constructor(readonly meta: unknown) {
+    super(`Raw query failed for ${FAKE_URL}`);
+  }
+}
+class DriverAdapterError extends Error {
+  constructor(override readonly cause: unknown) {
+    super('DriverAdapterError');
+  }
+}
+const prismaError = (cause: Record<string, unknown>): Error => new PrismaClientKnownRequestError({ driverAdapterError: new DriverAdapterError(cause) });
+
+describe('the connection is waited for (DEF-243: the pre-flight is the first thing to run in a fresh pre-deploy container)', () => {
+  it('connects before it reads anything, and says nothing about it when the first attempt works', async () => {
+    const result = await run([[]]);
+    expect(result).toMatchObject({ code: EXIT_PASSED, out: PASSED_MESSAGE, error: '', sleeps: [], connects: 1, samples: 1 });
+  });
+
+  it('tries again while the network is not there, then goes on, and says on which attempt the database answered', async () => {
+    const result = await run([[]], { connects: [failure('ENOTFOUND'), failure('ECONNREFUSED'), null] });
+    expect(result.code).toBe(EXIT_PASSED);
+    expect(result.connects).toBe(3);
+    expect(result.sleeps).toEqual([CONNECT_RETRY_DELAY_MILLISECONDS, CONNECT_RETRY_DELAY_MILLISECONDS]);
+    expect(result.out).toBe(`migrate-preflight: the database answered on attempt 3, after about 2 s. The first attempt failed with code ENOTFOUND.\n${PASSED_MESSAGE}`);
+    expect(result.error).toBe('');
+  });
+
+  it.each([
+    ['ENOTFOUND', failure('ENOTFOUND')],
+    ['EAI_AGAIN', failure('EAI_AGAIN')],
+    ['ECONNREFUSED', failure('ECONNREFUSED')],
+    ['ECONNRESET', failure('ECONNRESET')],
+    ['EPIPE', failure('EPIPE')],
+    ['ETIMEDOUT', failure('ETIMEDOUT')],
+    ['ENETUNREACH', failure('ENETUNREACH')],
+    ['EHOSTUNREACH', failure('EHOSTUNREACH')],
+    ['EADDRNOTAVAIL', failure('EADDRNOTAVAIL')],
+    ['the connect timeout of pg, which has no code', failure(undefined, 'timeout expired')],
+    ['a connection that pg saw closed, which has no code', failure(undefined, 'Connection terminated unexpectedly')],
+    ['an address list of which every address failed', new AggregateError([failure('ETIMEDOUT'), failure('ENETUNREACH')])],
+  ])('tries again after %s', async (_name, error) => {
+    const result = await run([[]], { connects: [error, null] });
+    expect(result.code).toBe(EXIT_PASSED);
+    expect(result.connects).toBe(2);
+  });
+
+  it.each([
+    ['a wrong password', failure('28P01')],
+    ['an untrusted certificate', failure('SELF_SIGNED_CERT_IN_CHAIN')],
+    ['a database that does not exist', failure('3D000')],
+    ['an error nobody knows', failure(undefined)],
+    ['a database that is starting up', failure('57P03')],
+    ['a server without SSL, which has no code', failure(undefined, 'The server does not support SSL connections')],
+  ])('does not try again after %s: it is not a failure of the network', async (_name, error) => {
+    const result = await run([[]], { connects: [error, null] });
+    expect(result.code).toBe(EXIT_FAILED);
+    expect(result.connects).toBe(1);
+    expect(result.sleeps).toEqual([]);
+    expect(result.samples).toBe(0);
+  });
+
+  it('gives up when the budget is spent, within 15 s, and states the attempts', async () => {
+    const result = await run([[]], { connects: [failure('ENOTFOUND')] });
+    expect(result.code).toBe(EXIT_FAILED);
+    expect(result.connects).toBe(CONNECT_RETRY_BUDGET_MILLISECONDS / CONNECT_RETRY_DELAY_MILLISECONDS);
+    expect(result.sleeps.reduce((sum, value) => sum + value, 0)).toBeLessThan(15_000);
+    expect(result.error).toContain('MIGRATIONS NOT STARTED. Nothing was changed.\n');
+    expect(result.error).toContain('could not connect to the database');
+    expect(result.error).toContain('\nDiagnostic: step connect, attempts 12; Error code=ENOTFOUND\n');
+    expect(result.error).not.toMatch(NOT_PRINTED);
+    expect(result.samples).toBe(0);
+  });
+
+  it('counts the time the attempts themselves take against the budget', async () => {
+    const result = await run([[]], { connects: [failure(undefined, 'timeout expired')], connectMilliseconds: 5_000 });
+    expect(result.connects).toBe(2);
+    expect(result.error).toContain('step connect, attempts 2; Error code=CONNECT_TIMEOUT');
+  });
+
+  it('waits in the same way for the report, and keeps its headline when it gives up', async () => {
+    const answered = await run([[]], { mode: 'report', failed: '20261230100000_invented_probe', connects: [failure('EAI_AGAIN'), null] });
+    expect(answered.code).toBe(EXIT_PASSED);
+    expect(answered.out).toContain('THE MIGRATIONS STOPPED at 20261230100000_invented_probe.');
+    const never = await run([[]], { mode: 'report', connects: [failure('ENOTFOUND')] });
+    expect(never.code).toBe(EXIT_FAILED);
+    expect(never.error).toContain('THE REPORT COULD NOT BE MADE');
+    expect(never.error).toContain('Diagnostic: step connect, attempts 12; Error code=ENOTFOUND\n');
+  });
+});
+
+describe('the first reading of the locks is tried once more after a failure of the network (it only reads)', () => {
+  const unreachable = (): Error => prismaError({ kind: 'DatabaseNotReachable', host: 'db.invented.example', port: 5432 });
+  const AGAIN = 'migrate-preflight: the first reading of the locks was tried again after: PrismaClientKnownRequestError code=P2010; DriverAdapterError; kind=DatabaseNotReachable\n';
+
+  it('passes when the second attempt reads, and says that it tried again', async () => {
+    const result = await run([unreachable(), []]);
+    expect(result).toMatchObject({ code: EXIT_PASSED, error: '', samples: 2, sleeps: [CONNECT_RETRY_DELAY_MILLISECONDS] });
+    expect(result.out).toBe(`${AGAIN}${PASSED_MESSAGE}`);
+    expect(result.out).not.toMatch(NOT_PRINTED);
+  });
+
+  it.each([['ConnectionClosed'], ['SocketTimeout']])('tries again after the kind %s', async (kind) => {
+    const result = await run([prismaError({ kind }), []]);
+    expect(result).toMatchObject({ code: EXIT_PASSED, samples: 2 });
+  });
+
+  it('does so in the report too', async () => {
+    const result = await run([unreachable(), []], { mode: 'report' });
+    expect(result).toMatchObject({ code: EXIT_PASSED, samples: 2 });
+    expect(result.out).toContain('THE MIGRATIONS STOPPED');
+  });
+
+  it('gives up after the second failure, with the diagnostic of the lock reading', async () => {
+    const result = await run([unreachable()]);
+    expect(result).toMatchObject({ code: EXIT_FAILED, samples: 2, out: '' });
+    expect(result.error).toContain('Diagnostic: step lock reading; PrismaClientKnownRequestError code=P2010; DriverAdapterError; kind=DatabaseNotReachable\n');
+    expect(result.error).not.toMatch(NOT_PRINTED);
+  });
+});
+
+describe('the diagnostic line (DEF-243: the step and the error\'s class and code, never its text)', () => {
+  it('names the lock reading when that fails after the connection, with what Prisma and the adapter say of it, and does not retry it', async () => {
+    const error = prismaError({ kind: 'postgres', code: '42501', originalCode: '42501', message: `permission denied ${FAKE_URL}`, detail: FAKE_URL, hint: FAKE_URL });
+    const result = await run([error]);
+    expect(result.code).toBe(EXIT_FAILED);
+    expect(result.error).toContain('\nDiagnostic: step lock reading; PrismaClientKnownRequestError code=P2010; DriverAdapterError; kind=postgres code=42501\n');
+    expect(result.error).not.toMatch(NOT_PRINTED);
+    expect(result.connects).toBe(1);
+    expect(result.samples).toBe(1);
+  });
+
+  it('names the migration history when that fails', async () => {
+    const result = await run([[]], { mode: 'report', failed: failure('42703') });
+    expect(result.error).toContain('Diagnostic: step migration history; Error code=42703\n');
+  });
+
+  it('gives the adapter\'s kind for a network failure, and never the host or the port it carries', () => {
+    const text = describeFailure(prismaError({ kind: 'DatabaseNotReachable', host: 'db.invented.example', port: 5432 }));
+    expect(text).toBe('PrismaClientKnownRequestError code=P2010; DriverAdapterError; kind=DatabaseNotReachable');
+  });
+
+  it('gives the codes of the addresses that failed, each once', () => {
+    expect(describeFailure(Object.assign(new AggregateError([failure('ETIMEDOUT'), failure('ETIMEDOUT'), failure('ENETUNREACH')]), { code: 'ETIMEDOUT' }))).toBe(
+      'AggregateError code=ETIMEDOUT; Error code=ETIMEDOUT; Error code=ENETUNREACH',
+    );
+  });
+
+  it('drops a code, a kind or a class name that is not a plain token, so that no text can ride in one', () => {
+    const odd = Object.assign(new Error('x'), { code: FAKE_URL, kind: 'db.invented.example', originalCode: 'owner:CHANGE_ME' });
+    expect(describeFailure(odd)).toBe('Error');
+    class Strange extends Error {}
+    Object.defineProperty(Strange, 'name', { value: FAKE_URL });
+    expect(describeFailure(new Strange('x'))).toBe('(no class or code)');
+    expect(describeFailure(FAKE_URL)).toBe('(no class or code)');
+    expect(describeFailure(undefined)).toBe('(no class or code)');
+  });
+
+  it('ends on an error that is its own cause', () => {
+    const loop: Error & { cause?: unknown } = failure('ECONNRESET');
+    loop.cause = loop;
+    expect(describeFailure(loop)).toBe('Error code=ECONNRESET');
   });
 });
