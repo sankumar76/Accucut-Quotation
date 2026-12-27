@@ -424,6 +424,8 @@ pins this text). To see the real cause, run that `migration.sql` with `psql -v O
    Ask the person to finish it (`COMMIT` or `ROLLBACK`, or close the tool). If no one owns it, the database administrator (the `postgres` account; the owner role may not end another
    role's session) ends it with `SELECT pg_terminate_backend(<pid>);`, with the pid from the text. Then run the update again. If the text says the pre-flight "could not connect to the
    database or read its sessions", check that PostgreSQL is running and that `MIGRATE_DATABASE_URL` in `migrate.env` is right; nothing was changed either.
+   The line under that text, `Diagnostic: step ...`, names the step and the error's code, never its message: for example `ECONNREFUSED` (PostgreSQL is not running), `28P01` (the
+   password is wrong) or `3D000` (there is no such database). A failure of the network is first tried again for about 12 seconds (DEF-243).
 2. **"THE MIGRATIONS STOPPED at <name>."** comes after Prisma's own error, when `migrate deploy` itself failed. For a wrapped file Prisma's message is "current transaction is aborted,
    commands ignored until end of transaction block" and hides the cause; this text lists the sessions that hold locks now, or "none" (it reads twice, one second apart, and lists only a session that is there both times). The file kept nothing. If a session is listed, end it as
    above, then clear the failed mark (Way B, step 4 below, `migrate resolve --rolled-back <name>`) and run the update again. If none is listed, a lock was held for a moment only, or the
@@ -518,13 +520,15 @@ meant. That is how a planned rehearsal on a throwaway copy went to the demo data
    `Datasource "db": PostgreSQL database "<name>", schema "public" at "<host>:<port>"`. Check the database name, the host and the port. Its list of
    migrations "not yet applied" must be exactly the ones you expect.
 2. Take a backup of that database (`pg_dump -Fc`), and keep it outside the repository until the result is confirmed.
-3. Only then run `npx prisma migrate deploy`, in the same window and folder.
+3. In the same window and folder, run `node --env-file-if-exists=.env --conditions=react-server --import tsx scripts/migrate-preflight.ts`. This pre-flight refuses,
+   changing nothing, if another session holds locks in an open transaction, so go on only when it passes.
+4. Only then run `npx prisma migrate deploy`, in the same window and folder.
 
 On the delivery PC this matters most: it holds the development `.env` and several Docker databases.
 
 **Rehearsing on a throwaway copy.** Restore the dump with its **original owners** (`pg_restore` without `--no-owner`, into a new database owned by the
 owner role). With `--no-owner`, `_prisma_migrations` belongs to `postgres`, and `migrate deploy` as the owner role fails with "migration persistence is not
-initialized" (seen in the DL-317 rehearsal, 22 Nov). Then run the three steps above against the copy. Step 1 must name the copy, not the original.
+initialized" (seen in the DL-317 rehearsal, 22 Nov). Then run the four steps above against the copy. Step 1 must name the copy, not the original.
 
 ## At install, before go-live (DL-311, DL-317)
 
