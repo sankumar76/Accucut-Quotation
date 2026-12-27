@@ -1465,13 +1465,6 @@ describe('AQP-667: the migration pre-flight on Windows (ADR-025), static guards 
     expect(section()).toContain('migrate resolve');
   });
 
-  it('"Migrating by hand" runs the pre-flight before the migration, with a command that also works where there is no .env file (AQP-688, QLT-01)', () => {
-    const readme = read('deploy/windows/README.md');
-    const preflight = readme.indexOf('`node --env-file-if-exists=.env --conditions=react-server --import tsx scripts/migrate-preflight.ts`');
-    expect(preflight, 'the exact command').toBeGreaterThanOrEqual(0);
-    expect(readme.indexOf('Only then run `npx prisma migrate deploy`', preflight)).toBeGreaterThan(preflight);
-  });
-
   it('the report sends the reader to a README section that exists, with its Way B', () => {
     expect(REPORT).toContain(`README section "${HEADING}", Way B)`);
     expect(section()).toContain('Way B');

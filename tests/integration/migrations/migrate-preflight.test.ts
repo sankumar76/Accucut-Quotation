@@ -1,11 +1,10 @@
 import { spawn } from 'node:child_process';
-import { connect, createServer, type AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 import { Client } from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { POOL_SETTINGS, probeConnection } from '../../../src/server/repositories/prisma-client';
+import { POOL_SETTINGS } from '../../../src/server/repositories/prisma-client';
 import { createEmptyScratchDatabase, type ScratchDatabase } from '../../support/scratch-database';
 
 /**
@@ -109,31 +108,6 @@ async function openHolder(url: string, applicationName: string = HOLDER_APPLICAT
   const holder = { client, pid: rows[0]?.pid ?? 0 };
   holders.push(holder);
   return holder;
-}
-
-/**
- * A port in front of the scratch database that drops its first `drops` connections and then passes the rest on: what a private network does to a container
- * that has only just started (DEF-243). Counted in connections, not in time, so the run is the same on a slow machine.
- */
-async function lateDatabase(drops: number): Promise<{ readonly url: string; readonly close: () => Promise<void> }> {
-  const target = new URL(scratch().ownerUrl);
-  let seen = 0;
-  const server = createServer((incoming) => {
-    seen += 1;
-    if (seen <= drops) {
-      incoming.destroy();
-      return;
-    }
-    const outgoing = connect(Number(target.port || '5432'), target.hostname);
-    incoming.on('error', () => outgoing.destroy());
-    outgoing.on('error', () => incoming.destroy());
-    incoming.pipe(outgoing).pipe(incoming);
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const url = new URL(target);
-  url.hostname = '127.0.0.1';
-  url.port = String((server.address() as AddressInfo).port);
-  return { url: url.href, close: () => new Promise((resolve) => server.close(() => resolve())) };
 }
 
 async function migrationHistoryExists(): Promise<boolean> {
@@ -370,35 +344,7 @@ describe('migrate-preflight cannot read the database (AC-667-6)', { timeout: TES
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('MIGRATIONS NOT STARTED. Nothing was changed.');
     expect(result.stderr).toContain('could not connect to the database');
-    // DEF-243: tried again, then one line with the step, the class and the code; never the driver's message, the host or the URL.
-    expect(result.stderr).toMatch(/\nDiagnostic: step connect, attempts ([2-9]|1[0-2]); Error code=ECONNREFUSED\n/);
-    expect(result.output).not.toMatch(/invented-pass|postgresql:\/\/|127\.0\.0\.1|connect ECONNREFUSED/);
-  });
-
-  it('waits for a database that does not answer at first, says on which attempt it did, and passes (DEF-243)', async () => {
-    const late = await lateDatabase(2);
-    try {
-      const result = await runPreflight([], { MIGRATE_DATABASE_URL: late.url });
-      expect(result.status, result.output).toBe(0);
-      expect(result.stdout).toMatch(/^migrate-preflight: the database answered on attempt 3, after about \d+ s\. The first attempt failed with code (ECONNRESET|EPIPE|CONNECTION_CLOSED)\.\n/);
-      expect(result.stdout).toContain('the migrations may start');
-      expect(result.stderr).toBe('');
-    } finally {
-      await late.close();
-    }
-  });
-
-  it('does not try again when the password is wrong, and names the SQLSTATE only (DEF-243)', async () => {
-    const url = new URL(scratch().ownerUrl);
-    url.password = 'invented-wrong-password';
-    const result = await runPreflight([], { MIGRATE_DATABASE_URL: url.href });
-    expect(result.status, result.output).toBe(1);
-    expect(result.stderr).toMatch(/\nDiagnostic: step connect, attempts 1; (\w+ )?code=28P01\n/);
-    expect(result.output).not.toMatch(/invented-wrong-password|postgresql:\/\/|accucut_owner|password authentication/);
-  });
-
-  it('connects and closes again when the database answers (the probe in this process, for the coverage of src)', async () => {
-    await expect(probeConnection('script', scratch().ownerUrl)).resolves.toBeUndefined();
+    expect(result.output).not.toMatch(/invented-pass|postgresql:\/\/|ECONNREFUSED/);
   });
 
   it('exits 1 and names the missing setting, never a value, when MIGRATE_DATABASE_URL is not set', async () => {

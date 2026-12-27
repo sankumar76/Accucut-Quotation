@@ -8,17 +8,14 @@
  *
  *   node --conditions=react-server --import tsx scripts/migrate-preflight.ts            exit 0: nothing is in the way. Exit 3: a session is in the way
  *                                                                                       (named, with what to do). Exit 1: the database could not be read.
- *                                                                                       A network failure is tried again for about 12 s first (DEF-243), and a
- *                                                                                       line "Diagnostic: step ...; <class> code=<code>" says what failed.
  *   node --conditions=react-server --import tsx scripts/migrate-preflight.ts --report   after a failed `migrate deploy`: names the unfinished migration and the
  *                                                                                       sessions that hold locks in two readings 1 s apart.
  *
- * It only reads. It does not end a session and does not run `migrate resolve`: both stay a person's decision. It prints no query text and no value, and of
- * an error only its class and code, never its message, the host or the connection string.
+ * It only reads. It does not end a session and does not run `migrate resolve`: both stay a person's decision. It prints no query text and no value.
  * It needs no privilege beyond connecting (`pg_locks` is readable by every role, and `pid`, the role and the application name of other roles' sessions are visible).
  */
 import { loadMigrateEnv } from '../src/lib/env';
-import { createPrismaClient, probeConnection } from '../src/server/repositories/prisma-client';
+import { createPrismaClient } from '../src/server/repositories/prisma-client';
 import {
   EXIT_FAILED,
   parseArguments,
@@ -41,10 +38,8 @@ interface MigrationRecord {
 
 type Client = ReturnType<typeof createPrismaClient>;
 
-function databaseOf(client: Client, url: string): PreflightDatabase {
+function databaseOf(client: Client): PreflightDatabase {
   return {
-    connect: () => probeConnection('script', url),
-
     async sampleLocks(): Promise<ReadonlyArray<LockRow>> {
       // Granted table locks of other sessions in this database. Own pid out (the pool's own readings). Autovacuum workers out: they give way to a lock request by themselves,
       // and a worker has no role (its `usename` is null). `backend_type` cannot be used for this: another role's row shows it as null to a role without `pg_read_all_stats`.
@@ -112,9 +107,8 @@ async function main(): Promise<number> {
   const client = createPrismaClient('script', url);
   try {
     return await runPreflight(parsed.options, {
-      database: databaseOf(client, url),
+      database: databaseOf(client),
       sleep: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
-      now: () => performance.now(),
       output: { out: (text) => void process.stdout.write(text), error: (text) => void process.stderr.write(text) },
     });
   } finally {
