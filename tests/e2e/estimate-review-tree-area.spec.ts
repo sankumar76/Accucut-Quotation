@@ -462,12 +462,25 @@ async function expectTreeStillOpen(page: Page): Promise<void> {
   await expect(reviewTree(page)).toBeVisible();
 }
 
+/** Where the focus is, as a short line for a failure message (DEF-240): the element's tag and id, its role, and whether it is inside a dialog. No text, no values. */
+const whereIsTheFocus = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const active = document.activeElement;
+    if (active === null) return 'nothing has the focus';
+    return `<${active.tagName.toLowerCase()}${active.id === '' ? '' : '#' + active.id}${active.getAttribute('role') === null ? '' : ' role=' + active.getAttribute('role')}>${active.closest('[role="dialog"]') === null ? '' : ' inside a dialog'}`;
+  });
+
 /** The tree is out of the way where it can be (the drawer closed, the panel collapsed) and the open row's title has the focus. */
 async function expectChosenAndFolded(page: Page, row: string): Promise<void> {
   await expect(page).toHaveURL(new RegExp('[?]row=' + row.replace('.', '[.]') + '(#row-inputs)?$'));
   await expect(page.locator('#part-form-title')).toContainText(row);
   await expectTreeFolded(page);
-  await expect(page.locator('#part-form-title')).toBeFocused();
+  // The assertion is the same one. When it fails, the message says where the focus went (DEF-240: it was seen "inactive" twice, with no trace to show where it had gone).
+  try {
+    await expect(page.locator('#part-form-title')).toBeFocused();
+  } catch (error) {
+    throw new Error(`the title of row ${row} does not have the focus; it is on: ${await whereIsTheFocus(page)}`, { cause: error });
+  }
 }
 
 async function pressedRowIsAClientNavigation(page: Page, testInfo: TestInfo): Promise<void> {
