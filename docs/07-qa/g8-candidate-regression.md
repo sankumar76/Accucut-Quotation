@@ -1,6 +1,6 @@
 # G8 candidate: regression checklist and DL session sheet
 
-Prepared by qa-engineer, 2026-12-28. The candidate was named the same day and the screen words and test names were checked against it. **No run or hand check below has a result yet.**
+Prepared by qa-engineer, 2026-12-28. The candidate was named the same day and the screen words and test names were checked against it. **C0 to C6 have results (2026-12-28). C7, C8 and Part 2 are open and wait for the DL.**
 
 **Candidate:** `c6b8a60c` (full SHA `c6b8a60c2c0eb76dde256859dc29f895fa3a98bc`): `master` after #1238 (AQP-689), #1239 (AQP-693), #1241 and #1242 (AQP-690).
 
@@ -35,6 +35,17 @@ The only check that branch protection requires is **Stages 1 to 11**; every job 
 
 A green re-run does not remove a first-attempt failure: record both.
 
+**Result: Pass** (CI run 52326147678 on `c6b8a60c`, attempt 1, read from the job logs).
+
+* All seven jobs `success`, `Stages 1 to 11` included.
+* Secret scan `no leaks found`; audit `found 0 vulnerabilities`; data-file check, lint, type-check, licences, build, migrations and drift green.
+* Unit: 737 files, 15,664 tests passed. Unit and integration: 956 files, 22,511 tests passed. No failed or skipped test in either total.
+* `JS budget: all 27 rows are within their limit`. Closest: `/masters/customers/[id]`, 326 bytes to spare.
+* Cost confidentiality: `canary-estimate-builder` (7), `canary-masters` (15) and `canary-part-inputs` (7) ticked; `canary-scan.spec.ts` 27 cases ticked at each of the three widths.
+* E2E, shards 1 to 5: 642, 701, 633, 682 and 687 passed = **3,345**; 185 skipped (as at baseline); 0 failed, 0 flaky, 0 did not run.
+* The changed-code coverage step is **skipped on a push by design** (`ci.yml` runs it on pull requests only). It passed on the pull-request runs of #1238 (52238024097), #1239 (52308225684) and #1242 (52320306238).
+* Windows package run 52326147538, `Stage 13: Windows package`: `success`.
+
 ### C2. One Nightly on the candidate
 
 Start: `gh workflow run nightly.yml --ref master` while the `master` head is the candidate. If a documents-only commit has merged since, the run counts when `git diff --stat c6b8a60c <run head>` shows documents only. A newer Nightly on `master` (also the scheduled one) cancels a running one.
@@ -48,7 +59,16 @@ Start: `gh workflow run nightly.yml --ref master` while the `master` head is the
 | `Warm the Playwright cache` | conclusion | success |
 | `CI feedback time` | `p95 of "Stages 1 to 11"` | **Red is expected** and is not a product failure (RISK-023; frozen until after G8). It makes the whole run show as failed, so judge the run job by job |
 
-**For master:** DL-992 (2) asks for a "green" Nightly. With `CI feedback time` red, the run as a whole cannot be green; QA proposes reading it as "every job green except `CI feedback time`". Master decides.
+**Master's ruling, DL-994:** the Nightly counts as green when every job except `CI feedback time` concludes `success`. That job may be red only on its own threshold, with its p95 and median printed; no other job may be skipped, cancelled or re-run to green without both attempts recorded; and the G8 record carries RISK-023 with this run's reading.
+
+**Result: Pass under DL-994** (Nightly run 52326201417 on `c6b8a60c`, attempt 1).
+
+* Sweep, keyboard flows and browsers: `success`; 180 passed; 0 failed and 0 flaky in every engine and project row.
+* Capacity and latency: `success`; 11 judged lines `pass`; no `fail`, no `BREACH:`.
+* Lighthouse reference run: `success`. Customer list at 2,000 customers (report only): LCP 314 ms, TBT 7 ms.
+* Warm the Playwright cache: `success`.
+* `CI feedback time`: red on its threshold only, reading printed: **p95 37 m 01 s** against 10 m, **median 30 m 39 s** (6 runs, fewer than the 20 it asks for). RISK-023, to be carried in the G8 record.
+* No job skipped, cancelled or re-run.
 
 ### C3. NFR-033 on the candidate (the orchestrator triggers it)
 
@@ -64,6 +84,17 @@ Start: `gh workflow run nightly.yml --ref master` while the `master` head is the
 
 A MISS fails. A VOID or "not started" is no reading: record it and start again. Earlier readings, for comparison only (run 52238052676): 1,201 and 455 ms; with 101 removed, 1,399 and 453 ms.
 
+**Result: Pass** (NFR-033 run 52326207904, attempt 1). Class: `OF RECORD (the record head itself)`.
+
+| Reading | p95 | max | limit |
+|---|---|---|---|
+| Revert (NFR-033 a) | 1,266.3 ms | 1,427.2 ms | 5,000 ms |
+| Revert preview (NFR-033 b) | 407.7 ms | 645.0 ms | 2,000 ms |
+| Revert with 101 materials removed | 1,409.2 ms | 1,576.6 ms | 5,000 ms |
+| Revert preview with 101 materials removed | 419.7 ms | 434.1 ms | 2,000 ms |
+
+This is the reading on the CI runner, not on the real host (RISK-067).
+
 ### C4. DEF-244 (AQP-689) verification
 
 | Check | Evidence that counts (candidate's `Stages 1 to 11b` log) | Pass |
@@ -74,6 +105,8 @@ A MISS fails. A VOID or "not started" is no reading: record it and start again. 
 | Speed | C3, the two "101 materials removed" lines | within limits |
 
 All four hold: DEF-244 is verified. The limit of this evidence: the speed is measured at 101 removed materials; the larger cases (1,000 in the preview, 20,000 in the revert count) are only shown not to time out, by the integration tests.
+
+**Result: Pass, DEF-244 verified on `c6b8a60c`.** In CI run 52326147678: `revert-preview-estimate-counts.test.ts` 15, `checkpoint-revert-preview.test.ts` 14, `checkpoint-revert-preview-volume.test.ts` 4 and `checkpoint-revert-masters.test.ts` 44 tests ticked, none skipped; no line removed from `tests/integration/config` or `tests/perf` since `9ba739b0`; speed as in C3. The limit stated above still holds.
 
 ### C5. Post-merge check: AQP-693 (paging and merged cells)
 
@@ -88,6 +121,8 @@ All four hold: DEF-244 is verified. The limit of this evidence: the speed is mea
 
 "Result not shown" (the import is saved but its result screen does not load) is **left to the automated test**. By hand it needs developer tools that block script files between the password and the result; QA has not tried that and does not put it on the DL's sheet.
 
+**Result: automated checks Pass; the screen check (DL steps) is open.** In CI run 52326147678: `read-customer-workbook.test.ts` 46 tests (with the A1:B1 and A1:A3 cases, present in the candidate's file), `customer-list-paging.test.ts` 9, `paged.test.ts` 7 and `customer-import-result-not-shown.test.ts` 4 ticked, none skipped; the `Show 50 more` case in `customers.spec.ts` ticked for [desktop], [tablet] and [mobile].
+
 ### C6. Post-merge check: AQP-690 (checkpoint words) [AQP-690]
 
 | Check | Evidence that counts | Pass |
@@ -101,6 +136,8 @@ All four hold: DEF-244 is verified. The limit of this evidence: the speed is mea
 | Screen | DL steps 3 and 25a | pass |
 
 The page's meta description on `c6b8a60c` equals the one in the mock-up `SCR-21.html` (checked).
+
+**Result: automated checks Pass; the screen check (DL steps 3 and 25a) is open.** In CI run 52326147678: `config-checkpoints-screen.test.ts` 22, `config-deleted-checkpoints-screen.test.ts` 27, `config-purge-checkpoint-screen.test.ts` 19 and `config-deleted-checkpoints-gone.test.ts` 12 tests ticked, none skipped. At each of the three widths the "gone", "lost answer" and "DEF-250: the tab is named" cases are ticked, and all cases of `checkpoints.spec.ts` (22), `checkpoints-deleted.spec.ts` (13) and `checkpoints-purge.spec.ts` (11) ran and passed. The source words were checked against the candidate before the run.
 
 ### C7. Defects and hand checks
 
@@ -123,13 +160,13 @@ The page's meta description on `c6b8a60c` equals the one in the mock-up `SCR-21.
 | Item | Run or SHA | Result |
 |---|---|---|
 | C0 candidate | `c6b8a60c` | Pass (checked 2026-12-28): `prisma` unchanged; since `9ba739b0` only #1238, #1239 and #1242 change code |
-| C1 CI | run 52326147678 | |
-| C1 Windows package | run 52326147538 | |
-| C2 Nightly | run 52326201417 | |
-| C3 NFR-033 | run 52326207904 | |
-| C4 DEF-244 | | |
-| C5 AQP-693 | | |
-| C6 AQP-690 | | |
+| C1 CI | run 52326147678 | Pass: unit 15,664; unit and integration 22,511; E2E 3,345 passed, 185 skipped, 0 failed, 0 flaky |
+| C1 Windows package | run 52326147538 | Pass |
+| C2 Nightly | run 52326201417 | Pass under DL-994; `CI feedback time` red (p95 37 m 01 s, median 30 m 39 s), RISK-023 |
+| C3 NFR-033 | run 52326207904 | Pass, of record: revert p95 1,266.3 ms, preview p95 407.7 ms |
+| C4 DEF-244 | `c6b8a60c` | Verified: preview with 101 removed p95 419.7 ms |
+| C5 AQP-693 | run 52326147678 | Automated Pass; DL steps open |
+| C6 AQP-690 | run 52326147678 | Automated Pass; DL steps open |
 | C7 defects and DL session | | |
 | C8 preview and records | | |
 
