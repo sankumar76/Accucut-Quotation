@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { canonicalJson, digestMasterSnapshot, hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { canonicalJson, digestMasterSnapshot, hashMasterSnapshot, hashRevertBase } from '@/lib/config/master-snapshot-hash';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
 
 /**
@@ -114,6 +114,36 @@ describe('AC-C31-5: the hash of a master snapshot', () => {
     expect(hashMasterSnapshot(deleted)).not.toBe(base);
     const renamed = snapshot({ processItems: [{ id: ITEM_ONE, name: 'Invented item uno', unit: 'per piece', defaultValue: '1.5000' }, { id: ITEM_TWO, name: 'Invented item two', unit: 'percent', defaultValue: '0.0000' }] });
     expect(hashMasterSnapshot(renamed)).not.toBe(base);
+  });
+});
+
+describe('AQP-682 (review of PR 1218, QLT-02): the base of a revert also covers the customers that have no rate row', () => {
+  // A snapshot names a customer only if it has a rate row, so its hash does not move when a customer is created while the Process Master is empty.
+  const NO_CELLS_ONE = '00000000-0000-4000-8000-00000000c0e1';
+  const NO_CELLS_TWO = '00000000-0000-4000-8000-00000000c0e2';
+  const empty = (): MasterSnapshot => snapshot({ processItems: [], customerRates: [] });
+
+  it('is the snapshot\'s own hash when every customer has a rate row (the ordinary state), and when there is no customer at all', () => {
+    expect(hashRevertBase(snapshot(), [CUSTOMER_ONE])).toBe(hashMasterSnapshot(snapshot()));
+    expect(hashRevertBase(snapshot(), [])).toBe(hashMasterSnapshot(snapshot()));
+  });
+
+  it('moves when a customer with no rate row appears, and again for the next one', () => {
+    const none = hashRevertBase(empty(), []);
+    const one = hashRevertBase(empty(), [NO_CELLS_ONE]);
+    const two = hashRevertBase(empty(), [NO_CELLS_ONE, NO_CELLS_TWO]);
+    expect(one).toMatch(/^[0-9a-f]{64}$/);
+    expect(new Set([none, one, two]).size).toBe(3);
+    expect(hashRevertBase(empty(), [NO_CELLS_TWO])).not.toBe(one);
+  });
+
+  it('does not depend on the order the database returns the customers in', () => {
+    expect(hashRevertBase(empty(), [NO_CELLS_TWO, NO_CELLS_ONE])).toBe(hashRevertBase(empty(), [NO_CELLS_ONE, NO_CELLS_TWO]));
+  });
+
+  it('still moves with the master data itself', () => {
+    const changed = snapshot({ processItems: [], customerRates: [], exchangeRates: [{ currency: 'EUR', inrValue: '4.0001' }] });
+    expect(hashRevertBase(changed, [NO_CELLS_ONE])).not.toBe(hashRevertBase(empty(), [NO_CELLS_ONE]));
   });
 });
 

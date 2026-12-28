@@ -1,3 +1,5 @@
+import { STEP_UP_LOCKED_MESSAGE, withSharedLockSentence } from '@/lib/auth/step-up';
+
 import { plural } from './customer-import-texts';
 
 /**
@@ -33,7 +35,8 @@ export const dialogIntro = (add: number, update: number, restore: number, cleare
   `This import adds ${add}, updates ${update} and brings back ${restore} customers, clears ${plural(clearedFields, 'field', 'fields')} and removes ${plural(removedNumbers, 'phone number', 'phone numbers')}. Enter your password to continue.`;
 export const PASSWORD_LABEL = 'Your password';
 export const WRONG_PASSWORD = 'That password is not correct. Try again.';
-export const LOCKED_PASSWORD = 'Too many wrong passwords. Try again in 15 minutes.';
+/** The server's sentence for a block, then the one sentence every password dialog adds because the lock is shared by every action that asks for the password (AC-CR3-37; DEF-241, AQP-686). */
+export const LOCKED_PASSWORD = withSharedLockSentence(STEP_UP_LOCKED_MESSAGE);
 export const LOCKED_HINT = 'The preview is kept for 30 minutes. If it has run out when you can try again, preview the file again.';
 export const DIALOG_CANCEL = 'Cancel';
 export const IMPORTING = 'Importing';

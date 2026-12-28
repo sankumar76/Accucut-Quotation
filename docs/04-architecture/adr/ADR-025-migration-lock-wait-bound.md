@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | **Accepted** 2026-12-23 by master's view DL-951, with conditions C1 to C3 on its story (Jira AQP-667). Proposed earlier the same day. Nothing is built yet. DL-951 (4) (a): the NFR-012 driver below holds for the lock **wait** only; how long a file then holds a lock is set by that file's sizing (Decision 2) |
+| Status | **Accepted** 2026-12-23 by master's view DL-951, with conditions C1 to C3 on its story (Jira AQP-667). Proposed earlier the same day. **As built (2026-12-26): built in #1197 (AQP-667), merged as `2060a915`; the hosted preview guide's section 4 and hosting section 12.2 row 20 carry the pre-flight (architecture 0.92).** **2026-12-27: on the hosted target the pre-flight is suspended pending AQP-688 (DEF-243):** its first step exits 1 there, so the hosted pre-deploy uses the old command until the fix (architecture 0.95). The fix, #1235 (`f15a1c36`), waits for the connection and prints a `Diagnostic` line (note under Decision 3). ~~The suspension stays pending the hosted re-try (AQP-688) (architecture 0.96).~~ **The suspension was lifted on 2026-12-27, after the hosted re-try passed on `f15a1c36`; the #1197 command is in use on the hosted target again. The cause is unproven (the pass came on the first attempt), and the `Diagnostic` line is in place (architecture 0.97).** DL-951 (4) (a): the NFR-012 driver below holds for the lock **wait** only; how long a file then holds a lock is set by that file's sizing (Decision 2) |
 | Date | 2026-12-23 |
 | Deciders | solution-architect; master (to log); the delivery lead (scheduling) |
 | Related | DEF-239 (the incident, `docs/07-qa/defects/DEF-239-*.md`); DEF-163 (Jira AQP-527, GitHub #898) and the migration transaction rule (#901, `migration-transactions-note.md`); the deploy lock (#903, `Enter-AccucutDeployLock`); FR-091 (install and update); NFR-012 (availability), NFR-013 (recovery); ADR-015 (Windows runtime), ADR-021 (two deploy targets); `hosting-h1-dual-target.md` sections 12.2 and 13; `data-move.md`; architecture sections 3 (`db` row), 5.6, 9.7 and 9.9 |
@@ -102,6 +102,8 @@
    Then run the update again. (ADR-025)
    ```
 
+   **Note (2026-12-27; AQP-688 / DEF-243, #1235 merged as `f15a1c36`; QLT-03 of its focused review).** If the connection fails on the network, the pre-flight retries it every second for about 12 s, 16 s at most, with a 5 s cap per attempt. Only transient network codes are retried. A wrong password, a TLS or certificate error, a missing database and `57P03` fail at once. The first lock reading is tried once more after a network failure. On a failure, one extra line, `Diagnostic: step connect | lock reading | migration history`, gives the error's class and code only, never its message, host or URL. On a pass after a retry, one extra stdout line says which attempt answered. The exit codes, the operator messages and the refuse-or-go rule are unchanged. On Windows (a local `127.0.0.1` install), a stopped PostgreSQL now fails after about 12 s instead of at once. ~~The hosted suspension (Status) stays in force, pending the hosted re-try (AQP-688).~~ **Lifted on 2026-12-27:** the DL's hosted re-try passed with the #1197 command on app code `f15a1c36`, and the old hosted command is no longer used. It passed on its first attempt, so the cause of DEF-243 is unproven, and the `Diagnostic` line is in place for a recurrence.
+
 4. **After a failed `migrate deploy`, the same script runs with `--report`.** It takes one sample, without waiting, and also reads the failed row of `_prisma_migrations`. Its output is printed after Prisma's:
 
    ```
@@ -116,6 +118,8 @@
    ```
 
    The deploy step does **not** run `migrate resolve` by itself. An automatic change to the migration history in the deploy path is a critical change under CLAUDE.md section 9 item 2. With the pre-flight in place, the manual case is rare: a lock taken in the seconds between the pre-flight and the statement, or a real failure.
+
+   **Note (2026-12-27; comes with #1230, QLT-04 of the #1199 review, pending merge).** "One sample" changes to two readings 1 s apart. The report lists only a session that is in the same transaction in both readings, and prints "none" at once if the first reading is empty. On the hosted target the old release keeps serving during the step, so a single reading could catch the portal's own pool inside a short statement and tell a person to end it. **Remaining limit:** a portal transaction longer than 1 s shows in both readings and is listed. Check a listed session's role and application before ending it.
 5. **Frozen files are not touched.** The rule applies to folders that are not on `master` when the implementing story merges. The story adds the two later applied files, `20261204100000_task_folder_path_free_text` and `20261222120000_customer_master_details`, to the hash freeze (33 files). Any migration still in a draft pull request when the story merges (CR-03's, for example) adds the line before it is marked ready. An exemption for one of the frozen files costs nothing in practice:
    - The 31 files run only on empty databases (a first install, a restore into a new database, CI).
    - The two later files are applied on every persistent database the project knows of.

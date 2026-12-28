@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 import { cancelLockedMessage } from '@/components/features/estimate-cancel/cancel-texts';
 import { removeLockedMessage } from '@/components/features/estimate-remove-price/remove-texts';
 import { stepUpLockedLine as formulaLockedLine } from '@/components/features/config/formula-editor-texts';
+import { LOCKED_PASSWORD as importLockedMessage } from '@/components/features/masters/customer-import-confirm-texts';
 import { handOverLockedMessage } from '@/components/features/users/hand-over-texts';
-import { STEP_UP_LOCKED_MESSAGE, STEP_UP_SHARED_LOCK_SENTENCE } from '@/lib/auth/step-up';
+import { STEP_UP_LOCKED_MESSAGE, STEP_UP_SHARED_LOCK_SENTENCE, withSharedLockSentence } from '@/lib/auth/step-up';
 import { stepUpLockedLine as revertLockedLine } from '@/lib/config/checkpoint';
 import { stepUpLockedLine as fieldDeleteLockedLine } from '@/lib/config/field-delete-words';
 
@@ -31,6 +32,12 @@ describe('the shared sentence on every password dialog that says the checks are 
     expect(STEP_UP_LOCKED_MESSAGE).toBe(SERVER);
     expect(STEP_UP_SHARED_LOCK_SENTENCE).toBe(SHARED);
     expect(line(STEP_UP_LOCKED_MESSAGE)).toBe(expected);
+  });
+
+  // DEF-241 (AQP-686): the customer import's Confirm (SCR-28) says the checks are paused too, so it ends with the shared sentence like the nine actions above. Its line is a constant, built from the server's sentence.
+  it('SCR-28 customer import Confirm says the server\'s sentence and the shared sentence last (DEF-241)', () => {
+    expect(importLockedMessage).toBe(`${SERVER} ${SHARED}`);
+    expect(importLockedMessage).toBe(withSharedLockSentence(STEP_UP_LOCKED_MESSAGE));
   });
 
   it.each([
