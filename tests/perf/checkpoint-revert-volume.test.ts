@@ -22,6 +22,7 @@ import { type CalculationDatabase, idOf, openCalculationDatabase } from '../supp
 import { completePartInputs } from '../support/complete-part';
 import { defined } from '../support/defined';
 import { formatReport, summarise } from '../support/perf-stats';
+import { addRemovedMaterials, restoreRemovedMaterials } from '../support/removed-materials';
 import { revertDependenciesOver, saveMasterCheckpointByHand } from '../support/revert-dependencies';
 import { INVENTED_EXCHANGE_RATES, INVENTED_MATERIAL, INVENTED_RATE, customerName, customerShortName, materialName, processItemName, treatmentName } from './load/plan';
 
@@ -49,6 +50,9 @@ import { INVENTED_EXCHANGE_RATES, INVENTED_MATERIAL, INVENTED_RATE, customerName
  * **Run hygiene** (DL-962 (5) (iv), test strategy 8.3): `VACUUM (ANALYZE)` of every table the disturbance and the revert write runs before every run, outside the timer, so run n does not carry the dead rows of runs 1 to n-1 (production
  * has autovacuum between reverts). **Load** (DL-962 (5) (ii)): this file never samples, reads or judges the machine's load (DL-057). A sampler outside it writes to the run log beside this output, and the person taking the
  * reading applies the load ceiling from that log. So that its samples can be matched to the runs, each run prints its start and end instants (UTC, ISO 8601) and the seed counts are printed once, by the first test.
+ *
+ * **Many removed materials** (AQP-689, PRF-01): a last case has each revert also remove 100 materials, and holds the same p95. Its lines are written so that the sampler's helper does not read them as runs of the
+ * verdict above: a miss here ends the file with a failing exit, and the load of its runs is not judged.
  */
 
 const CUSTOMERS = 500;
@@ -60,6 +64,7 @@ const PREPARED_ESTIMATES = 12;
 const APPROVED_ESTIMATES = 5;
 const QUOTED_ESTIMATES = 5;
 const RUNS = 20;
+const REMOVED_MATERIALS = 100;
 const P95_LIMIT_MS = 5_000;
 const RIGHT = 'Tn4#vLm8@Qz-perf';
 
@@ -234,6 +239,29 @@ describe('NFR-033: a revert to a checkpoint with master data at the NFR-011 volu
     }
     const summary = summarise(durations);
     process.stdout.write(`\n${formatReport(`NFR-033 revert at ${String(CUSTOMERS)} customers x ${String(ITEMS)} items, ${String(MATERIALS)} materials, ${String(TREATMENTS)} treatments, 35 estimates of ${String(TREE500_NODE_COUNT)} parts, production hash cost`, summary)}  durations (ms): ${durations.map((each) => each.toFixed(0)).join(', ')}\n  limit: p95 ${String(P95_LIMIT_MS)} ms\n`);
+    expect(summary.p95Ms).toBeLessThanOrEqual(P95_LIMIT_MS);
+  });
+
+  // Last: it changes the volume.
+  it(`${String(RUNS)} reverts that also remove ${String(REMOVED_MATERIALS)} materials, p95 of ${String(P95_LIMIT_MS / 1000)} s or less (AQP-689)`, async () => {
+    const wanted = hashMasterSnapshot(baselineMasters);
+    const removed = await addRemovedMaterials(db, REMOVED_MATERIALS);
+    const durations: number[] = [];
+    for (let run = 1; run <= RUNS; run += 1) {
+      await restoreRemovedMaterials(db, removed);
+      await disturb(RUNS + run);
+      await db.owner.query('VACUUM (ANALYZE) process_items, customer_rates, materials, treatments, exchange_rates, config_versions, config_checkpoints, master_snapshots, audit_log, estimates, estimate_nodes');
+      const base = await db.owner.query<{ number: number }>('SELECT max(number)::int AS number FROM config_versions');
+      const request = { password: RIGHT, baseVersion: defined(base.rows[0]).number, baseMasterState: hashMasterSnapshot(await readMasters()) };
+      const started = performance.now();
+      const answer = await checkpoints.revertToCheckpoint(admin, baseline, request);
+      durations.push(performance.now() - started);
+      process.stdout.write(`  many removed materials, run ${String(run)}: ${defined(durations.at(-1)).toFixed(0)} ms\n`);
+      expect(defined(answer.masters).materials.removed).toBe(REMOVED_MATERIALS + 1);
+      expect(hashMasterSnapshot(await readMasters())).toBe(wanted);
+    }
+    const summary = summarise(durations);
+    process.stdout.write(`\n${formatReport(`NFR-033 revert with ${String(REMOVED_MATERIALS + 1)} materials removed`, summary)}`);
     expect(summary.p95Ms).toBeLessThanOrEqual(P95_LIMIT_MS);
   });
 });

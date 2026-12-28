@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
@@ -11,6 +13,7 @@ import { systemClock } from '@/lib/time';
 import { stepUpThrottleKey } from '@/server/auth/throttle-key';
 import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
+import { createCustomerImportMethods } from '@/server/repositories/customer-import-repository';
 import type { TransactionRunner } from '@/server/repositories/transaction';
 import { createMasterRevertRepository } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
@@ -19,15 +22,20 @@ import { createConfigCheckpointService, type ConfigCheckpointService } from '@/s
 import type { ConfigEditCaller } from '@/server/services/config-edit-service';
 import { createConfigStructureService } from '@/server/services/config-structure-service';
 import { createConfigVersionCache } from '@/server/services/config-service';
+import { createCustomerImportConfirmer } from '@/server/services/customer-import-confirm-service';
+import { createPreviewPlanner } from '@/server/services/customer-import-planner';
+import { createCustomerImportService } from '@/server/services/customer-import-service';
 import { createStepUpService } from '@/server/services/step-up-service';
 
 import { auditOf, currentCalculationOf, requestFor, statusOf, untilALockWaits } from '../../support/approval-helpers';
 import { approvedValuesOf, calculatedEstimateOf, changeTheMasters, openApprovedWorld, totalOfANewCalculation, type ApprovedWorld } from '../../support/approved-world';
 import { KEY_SECRET } from '../../support/audit-database';
 import { createTestHasher } from '../../support/builders/user';
+import { buildCustomerWorkbook } from '../../support/customer-workbook';
 import { defined } from '../../support/defined';
 import { inputAfterAx } from '../../support/insert-specs';
 import { createHoldingRunner } from '../../support/hold-before-commit';
+import { inProcessBuilder } from '../../support/in-process-builder';
 import { revertDependenciesOver, saveMasterCheckpointByHand } from '../../support/revert-dependencies';
 
 /**
@@ -1003,5 +1011,105 @@ describe('ADR-022 Addendum 5 point 1 (DL-962 C30): the password is checked insid
     expect(await committed).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
     expect(asked.count).toBe(0);
     expect(await failures()).toBe(0);
+  });
+});
+
+/**
+ * QLT-01 of the final CR-03 review: the other order of "a master writer against a revert". The revert holds its table locks and has applied everything; a customer is then created, by hand or by the import's
+ * Confirm. Both creation paths lock `process_items` **before** they read the items, so each waits for the revert and gives the new customer the restored items at their restored defaults. A path that read the
+ * items first would give it cells of a removed item (a foreign key error) or miss a restored one.
+ */
+describe('QLT-01: a customer created while the revert holds its locks waits for it, then starts at the restored rates', () => {
+  const IMPORT_SECRET = ['invented', 'qlt01', 'import', 'secret', '0123456789', 'abcdef'].join('-');
+
+  /** A checkpoint, and then every way the item list can differ from it: one item deleted (the revert restores it), one added (it removes it), one default changed (it puts it back). */
+  async function disturbedTarget(label: string): Promise<{ readonly target: string; readonly restored: string; readonly removed: string; readonly changed: string }> {
+    const masters = db().buildMastersService();
+    const item = async (kind: string, defaultValue: string): Promise<string> => (await masters.createProcessItem(world.admin, { name: `Invented ${label} ${kind} Rate`, unit: 'per piece', defaultValue })).id;
+    const restored = await item('Restored', '3');
+    const changed = await item('Changed', '4');
+    const target = await masterCheckpoint(`Invented ${label} Creation Target`);
+    await masters.deleteProcessItem(world.admin, restored);
+    const removed = await item('Added', '5');
+    await masters.updateProcessItem(world.admin, changed, { defaultValue: '6' });
+    return { target, restored, removed, changed };
+  }
+
+  /** Waits until a session of this database is waiting for a lock on `process_items` itself: the first lock a creation must ask for. */
+  async function untilAWaitOnProcessItems(): Promise<void> {
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline) {
+      const { rowCount } = await db().owner.query(
+        `SELECT 1 FROM pg_locks WHERE NOT granted AND locktype = 'relation' AND relation = 'process_items'::regclass AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+      );
+      if (rowCount !== 0) return;
+      await new Promise<void>((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error('Nothing waited for process_items: the creation did not take its lock first.');
+  }
+
+  /** Runs `create` while the revert to `target` is stopped at its last statement, with every lock held; then lets the revert commit. */
+  async function createWhileTheRevertHolds<T>(target: string, create: () => Promise<T>): Promise<T> {
+    const holding = holdingAudit();
+    const reverting = buildCheckpoints({ audit: holding.audit })
+      .revertToCheckpoint(admin, target, { password: RIGHT, baseVersion: await latestNumber(), baseMasterState: await masterStateNow() })
+      .then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+    await Promise.race([holding.reached, reverting.then((error) => Promise.reject(new Error(`The revert ended before it was held: ${String(error)}`)))]);
+    let ended = false;
+    const creating = create().finally(() => {
+      ended = true;
+    });
+    // Handled here so a failure before the await below is not an unhandled rejection; the await still throws it.
+    creating.catch(() => undefined);
+    try {
+      await untilAWaitOnProcessItems();
+      expect(ended).toBe(false);
+    } finally {
+      holding.release();
+    }
+    expect(await reverting).toBeUndefined();
+    return creating;
+  }
+
+  async function cellsOf(customerId: string): Promise<Map<string, string>> {
+    const { rows } = await db().owner.query<{ item: string; value: string }>('SELECT process_item_id::text AS item, value::text AS value FROM customer_rates WHERE customer_id = $1::uuid', [customerId]);
+    return new Map(rows.map((row) => [row.item, row.value]));
+  }
+
+  async function expectRestoredRates(customerId: string, items: { readonly restored: string; readonly removed: string; readonly changed: string }): Promise<void> {
+    const { rows } = await db().owner.query<{ item: string; value: string }>('SELECT id::text AS item, default_value::text AS value FROM process_items');
+    const cells = await cellsOf(customerId);
+    expect(cells).toEqual(new Map(rows.map((row) => [row.item, row.value])));
+    expect(Number(cells.get(items.restored))).toBe(3);
+    expect(Number(cells.get(items.changed))).toBe(4);
+    expect(cells.has(items.removed)).toBe(false);
+  }
+
+  it('createCustomer, as the Add customer page calls it', async () => {
+    const items = await disturbedTarget('Hand');
+    const created = await createWhileTheRevertHolds(items.target, () =>
+      db().buildMastersService().createCustomer(world.admin, { name: 'Invented Waiting Customer', shortName: 'WAITHAND', phone: null, email: null, address: null }),
+    );
+    await expectRestoredRates(created.id, items);
+  });
+
+  it("the import's Confirm of a new customer, previewed before the revert began", async () => {
+    const items = await disturbedTarget('Import');
+    const bytes = await buildCustomerWorkbook([{ shortName: 'EXWAITING', name: 'Example Waitings Ltd' }]);
+    const customers = createCustomerImportMethods(db().prisma);
+    const preview = await createCustomerImportService({ builder: inProcessBuilder(), planner: createPreviewPlanner(customers), authSecret: IMPORT_SECRET, newId: randomUUID }).preview({ actorId: world.admin.actorId }, bytes);
+    const confirmer = createCustomerImportConfirmer({ builder: inProcessBuilder(), transactions: db().transactions, customers, audit: db().audit, authSecret: IMPORT_SECRET, newId: randomUUID, clock: systemClock });
+    const result = await createWhileTheRevertHolds(items.target, () =>
+      confirmer.confirm(
+        { actorId: world.admin.actorId, actorLabel: world.admin.actorLabel, requestId: 'req-0000e689' },
+        { token: preview.token, acknowledged: JSON.stringify({ clearedFields: preview.totals.clearedFields, removedNumbers: preview.totals.removedNumbers }), fileName: 'example-customers.xlsx', bytes },
+      ),
+    );
+    expect(result.applied).toMatchObject({ added: 1 });
+    const { rows } = await db().owner.query<{ id: string }>("SELECT id::text AS id FROM customers WHERE short_name = 'EXWAITING'");
+    await expectRestoredRates(defined(rows[0]).id, items);
   });
 });
