@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
+import { closeFocusTarget } from './close-focus-target';
 import { TREE_HIDE } from './estimate-texts';
 import { PART_FORM_TITLE_ID } from './field-ids';
 import { leaveAsking } from './leave-asking';
@@ -260,8 +261,9 @@ export function TreeColumn({ label, announce, select, onOpenPart, resize, contro
               }
               // The review draws the form's title above the form (not inside it), so the helper that looks for it inside the part's form would never find it: the title takes the focus here (DL-594 (2a), QLT-20).
               if (rowLinks) {
-                // Back on the button first, never on the page; then on the title if the row is already on screen and nothing else has taken the focus (otherwise the arrival of the row does it).
-                drawerButton.current?.focus();
+                // Back on the button first, never on the page, but only when the focus is lost: the row's arrival may have put it on the title already, and it is not taken from there (DEF-240). Then on the title if the row is
+                // already on screen and nothing else has taken the focus (otherwise the arrival of the row does it).
+                if (closeFocusTarget(document.activeElement, document.body) === 'button') drawerButton.current?.focus();
                 latest.current.placeTitleFocus();
                 return null;
               }
