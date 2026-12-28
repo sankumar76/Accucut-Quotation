@@ -28,6 +28,7 @@ const REFUSAL_CODES: ReadonlySet<string> = new Set([
   'IMPORT_HEADING_MISSING',
   'IMPORT_HEADING_TWICE',
   'IMPORT_COLUMN_UNNAMED',
+  'IMPORT_MERGED_CELLS',
 ]);
 
 const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((entry) => typeof entry === 'string');
@@ -49,6 +50,8 @@ export function toImportRefusal(value: unknown): ImportRefusal | null {
       return isStrings(value['headings']) ? { code: 'IMPORT_HEADING_TWICE', headings: value['headings'], ...(value['synonymPair'] === true ? { synonymPair: true as const } : {}) } : null;
     case 'IMPORT_COLUMN_UNNAMED':
       return isStrings(value['columns']) ? { code: 'IMPORT_COLUMN_UNNAMED', columns: value['columns'] } : null;
+    case 'IMPORT_MERGED_CELLS':
+      return isStrings(value['ranges']) && typeof value['count'] === 'number' ? { code: 'IMPORT_MERGED_CELLS', ranges: value['ranges'], count: value['count'] } : null;
     default:
       return null;
   }

@@ -43,7 +43,8 @@ import {
   warningsLine,
   WARNINGS_TITLE,
 } from './customer-import-confirm-texts';
-import { BACK_TO_CUSTOMERS, reasonSentence } from './customer-import-preview-texts';
+import { reasonSentence } from './customer-import-preview-texts';
+import { BACK_TO_CUSTOMERS } from './customer-import-texts';
 import { CardList, TableAndCards, valueOf, WRAP } from './customer-import-preview-view';
 
 /**

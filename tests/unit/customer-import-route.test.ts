@@ -4,8 +4,10 @@ import { z } from 'zod';
 import { ExportBusyError, ImportRefusedError } from '@/lib/errors';
 import type { CustomerImportPreview } from '@/lib/masters/customer-import-preview';
 import type { AuthenticatedUser } from '@/server/auth/session';
+import { readCustomerWorkbook } from '@/server/export/read-customer-workbook';
 import { STREAM_CHUNK_BYTES, streamedJsonBody } from '@/server/http/streamed-json';
 
+import { buildCustomerWorkbook, inventedRow } from '../support/customer-workbook';
 import { uploadForm } from '../support/pictures';
 
 /**
@@ -110,6 +112,23 @@ describe('the Admin gets the preview', () => {
       reasonCodes: { P03: 2, P08: 1, W02: 1 },
     });
     expect(JSON.stringify([fields, message])).not.toMatch(/CANARY|example-customers|invented\.token/);
+  });
+});
+
+describe('a workbook with merged cells (AQP-693)', () => {
+  it('answers 422 with the merged ranges and no value of a cell, in the body or in a log line (NFR-041)', async () => {
+    const bytes = await buildCustomerWorkbook([inventedRow({ address: 'CANARY-ADDRESS-693' })], { merges: ['E2:F2'] });
+    mocks.preview.mockImplementation(async (_actor: unknown, sent: Uint8Array) => {
+      const reading = await readCustomerWorkbook(sent);
+      if (reading.outcome !== 'refused') throw new Error('The invented workbook was read.');
+      throw new ImportRefusedError(reading.refusal);
+    });
+    const response = await send(workbookForm(bytes));
+    const body = await response.text();
+    expect(response.status).toBe(422);
+    expect(JSON.parse(body)).toMatchObject({ code: 'IMPORT_MERGED_CELLS', refusal: { code: 'IMPORT_MERGED_CELLS', ranges: ['E2:F2'], count: 1 } });
+    expect(body).not.toContain('CANARY');
+    expect(JSON.stringify(mocks.info.mock.calls)).not.toContain('CANARY');
   });
 });
 

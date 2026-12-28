@@ -19,11 +19,10 @@ import type { CustomerImportPreview, ImportPreviewRow, ImportWarning } from '@/l
 
 import { barSummary, IMPORT_BUTTON_ID, importButtonText, NOTHING_TO_WRITE, OUT_OF_DATE_BAR, PREVIEW_AGAIN, TICK_TO_CONTINUE, tickBoxText } from './customer-import-confirm-texts';
 import { CustomerImportDownloadCard } from './customer-import-download-card';
-import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
+import { BACK_TO_CUSTOMERS, CHOOSE_ANOTHER_FILE } from './customer-import-texts';
 import type { ConfirmState } from './use-customer-import';
 import {
   ACTIONS_REGION,
-  BACK_TO_CUSTOMERS,
   CANCEL_IMPORT,
   CLEAR_FILTER,
   EMPTY_PANEL,
@@ -598,6 +597,9 @@ function NoChangeTable({ rows }: { readonly rows: ReadonlyArray<Row<'noChange'>>
   );
 }
 
+/** The preview's paging control calls what it pages "rows" (ux-spec UXA-10). */
+const ROW_NOUN = { one: 'row', many: 'rows' } as const;
+
 /** One tab's panel. Exported for the tests: the "No change" panel is never the first tab (a file with no change at all is the Nothing to import state), so only a direct render reaches it. */
 export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly rows: ReadonlyArray<ImportPreviewRow> }) {
   const filterId = useId();
@@ -635,9 +637,9 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
           </span>
         </div>
       ) : null}
-      {tab === 'add' ? <Paged items={adds} label="rows to add">{(shown) => <TableAndCards table={<AddTable rows={shown} />} cards={<AddCards rows={shown} />} />}</Paged> : null}
+      {tab === 'add' ? <Paged items={adds} noun={ROW_NOUN} of="rows to add">{(shown) => <TableAndCards table={<AddTable rows={shown} />} cards={<AddCards rows={shown} />} />}</Paged> : null}
       {tab === 'update' || tab === 'restore' ? (
-        <Paged key={String(onlyClears)} items={visibleChanges} label={PANEL_HEADING[tab].toLowerCase()}>
+        <Paged key={String(onlyClears)} items={visibleChanges} noun={ROW_NOUN} of={PANEL_HEADING[tab].toLowerCase()}>
           {(shown) => (
             <div className="flex flex-col gap-s-3">
               {shown.map((row) => (
@@ -647,9 +649,9 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
           )}
         </Paged>
       ) : null}
-      {tab === 'problems' ? <Paged items={problems} label="problem rows">{(shown) => <TableAndCards table={<ProblemTable rows={shown} />} cards={<ProblemCards rows={shown} />} />}</Paged> : null}
-      {tab === 'warnings' ? <Paged items={warned} label="warnings">{(shown) => <TableAndCards table={<WarningTable rows={shown} />} cards={<WarningCards rows={shown} />} />}</Paged> : null}
-      {tab === 'noChange' ? <Paged items={quiet} label="rows with no change">{(shown) => <NoChangeTable rows={shown} />}</Paged> : null}
+      {tab === 'problems' ? <Paged items={problems} noun={ROW_NOUN} of="problem rows">{(shown) => <TableAndCards table={<ProblemTable rows={shown} />} cards={<ProblemCards rows={shown} />} />}</Paged> : null}
+      {tab === 'warnings' ? <Paged items={warned} noun={ROW_NOUN} of="warnings">{(shown) => <TableAndCards table={<WarningTable rows={shown} />} cards={<WarningCards rows={shown} />} />}</Paged> : null}
+      {tab === 'noChange' ? <Paged items={quiet} noun={ROW_NOUN} of="rows with no change">{(shown) => <NoChangeTable rows={shown} />}</Paged> : null}
       {rows.length === 0 ? <p>{EMPTY_PANEL[tab]}</p> : null}
     </section>
   );

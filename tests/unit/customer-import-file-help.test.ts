@@ -43,7 +43,7 @@ describe('the words around the table', () => {
     expect(FILE_HELP_SUMMARY).toBe('What the file must look like');
     expect(FILE_HELP_TABLE_TITLE).toBe('The 11 headings of the file');
     expect(FILE_HELP_PARAGRAPH.join('')).toBe(
-      'One sheet named Customer Master. Row 1 holds these 11 headings, each once, in columns A to K. Capitals and spaces around a heading do not matter, and the columns can be in any order. "Customer Short Name" is accepted in place of "Customer Code". Every heading must be there, even when its cells are empty; only Customer Code and Customer Name need a value. A column of your own, with its own heading, is ignored. A column with data and no heading is not accepted. Every other row is one customer. Fonts, widths and colours do not matter.',
+      'One sheet named Customer Master. Row 1 holds these 11 headings, each once, in columns A to K. Capitals and spaces around a heading do not matter, and the columns can be in any order. "Customer Short Name" is accepted in place of "Customer Code". Every heading must be there, even when its cells are empty; only Customer Code and Customer Name need a value. A column of your own, with its own heading, is ignored. A column with data and no heading is not accepted. Cells must not be merged. Every other row is one customer. Fonts, widths and colours do not matter.',
     );
   });
 

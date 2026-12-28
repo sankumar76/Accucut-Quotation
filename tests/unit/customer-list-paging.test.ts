@@ -37,8 +37,13 @@ describe('the Customers list draws 50 at a time', () => {
     const markup = render(customers(total));
     expect(drawn(markup, 'tr')).toBe(50);
     expect(drawn(markup, 'li')).toBe(50);
-    expect(text(markup)).toContain(`Showing 50 of ${total}.`);
-    expect(markup).toMatch(/<button[^>]*>Show 50 more<span class="sr-only"> rows of customers<\/span><\/button>/u);
+    const next = Math.min(50, total - 50);
+    expect(text(markup)).toContain(`Showing 50 of ${total} customers.`);
+    expect(markup).toMatch(new RegExp(`<button[^>]*>Show ${next} more<span class="sr-only"> ${next === 1 ? 'customer' : 'customers'}</span></button>`, 'u'));
+  });
+
+  it.each([[70, 'Show 20 more', 'customers'], [51, 'Show 1 more', 'customer']])('names the real number on the button when fewer than 50 of %i remain', (total, label, noun) => {
+    expect(render(customers(total))).toContain(`>${label}<span class="sr-only"> ${noun}</span></button>`);
   });
 
   it('draws the first 50 in the order given, and not the 51st', () => {
@@ -50,7 +55,7 @@ describe('the Customers list draws 50 at a time', () => {
   it('has no button and no count when 50 or fewer customers are all on screen', () => {
     const markup = render(customers(50));
     expect(drawn(markup, 'tr')).toBe(50);
-    expect(markup).not.toContain('Show 50 more');
+    expect(markup).not.toMatch(/Show \d+ more/u);
     expect(text(markup)).not.toContain('Showing');
   });
 });

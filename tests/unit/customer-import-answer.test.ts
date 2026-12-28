@@ -147,6 +147,7 @@ describe('the refusals of a whole file (AQP-599, ADR-023 finalise item 1)', () =
       'IMPORT_HEADING_MISSING',
       'IMPORT_HEADING_TWICE',
       'IMPORT_COLUMN_UNNAMED',
+      'IMPORT_MERGED_CELLS',
     ]);
     expect(importRefusalSchema.parse({ code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: ['Mobile No.', 'Remarks'] })).toEqual({
       code: 'IMPORT_HEADING_MISSING',
@@ -162,6 +163,10 @@ describe('the refusals of a whole file (AQP-599, ADR-023 finalise item 1)', () =
     expect(importRefusalSchema.safeParse({ code: 'IMPORT_SOMETHING' }).success).toBe(false);
     expect(importRefusalSchema.safeParse({ code: 'IMPORT_NO_ROWS', cell: 'x' }).success).toBe(false);
     expect(importRefusalSchema.safeParse({ code: 'IMPORT_COLUMN_UNNAMED', columns: ['a1'] }).success).toBe(false);
+    // Merged cells carry positions only (AQP-693): anything else is not a range.
+    expect(importRefusalSchema.parse({ code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3', 'AA10:AB2001'], count: 2 }).code).toBe('IMPORT_MERGED_CELLS');
+    for (const ranges of [[], ['E3'], ['Example Pumps'], ['E3:F3 Example'], ['A2:A3', 'B2:B3', 'C2:C3', 'D2:D3', 'E2:E3', 'F2:F3']]) expect(importRefusalSchema.safeParse({ code: 'IMPORT_MERGED_CELLS', ranges, count: 6 }).success).toBe(false);
+    expect(importRefusalSchema.safeParse({ code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3'] }).success).toBe(false);
   });
 });
 

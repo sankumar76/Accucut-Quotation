@@ -21,7 +21,6 @@ import type {
 export const PREVIEW_HEADING = 'Check the preview';
 export const NOTHING_TITLE = 'Nothing to import.';
 export const NOTHING_TEXT = 'Every row already matches the portal, so there is nothing to add or change. Nothing was changed.';
-export const BACK_TO_CUSTOMERS = 'Back to customers';
 export const CANCEL_IMPORT = 'Cancel import';
 export const SUMMARY_TITLE = 'Check these before you confirm.';
 export const HOW_READ_TITLE = 'How your file was read';

@@ -14,5 +14,8 @@ export const CUSTOMER_IMPORT_PREVIEW_VERSION = 2;
 export const CUSTOMER_IMPORT_MAX_FILE_BYTES = 1_048_576;
 export const CUSTOMER_IMPORT_MAX_ROWS = 2_000;
 
+/** How many merged ranges a refusal names; the rest are only counted (ADR-023 11.3 step 6b). */
+export const CUSTOMER_IMPORT_MERGED_RANGES_NAMED = 5;
+
 /** The sentence for a file over the size limit: the 413's title and the line under the drop zone (ADR-023 decision 11.3, ux-spec 0.48). */
 export const IMPORT_FILE_TOO_LARGE_MESSAGE = 'The file is too large. The limit is 1 MB. Split the file and import each part.';

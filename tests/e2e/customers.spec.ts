@@ -247,9 +247,9 @@ test.describe('the list draws 50 customers at a time (DEF-248)', () => {
     await openCustomers(page, start);
     const rows = page.locator('[data-item-id]:visible');
     await expect(rows).toHaveCount(50);
-    await expect(page.getByText('Showing 50 of 51.')).toBeVisible();
+    await expect(page.getByText('Showing 50 of 51 customers.')).toBeVisible();
     await expect(rowOf(page, last)).toHaveCount(0);
-    const more = page.getByRole('button', { name: 'Show 50 more rows of customers' });
+    const more = page.getByRole('button', { name: 'Show 1 more customer' });
     expect((await more.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
@@ -257,8 +257,10 @@ test.describe('the list draws 50 customers at a time (DEF-248)', () => {
     await more.click();
     await expect(rows).toHaveCount(51);
     await expect(rowOf(page, last)).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: '1 more rows shown' })).toBeAttached();
+    await expect(page.getByRole('status').filter({ hasText: '1 more customer shown' })).toBeAttached();
     await expect(more).toHaveCount(0);
+    // The button went with the last page: focus is on the line that counts the customers, not lost to the top of the page (WCAG 2.4.3).
+    await expect(page.getByText('Showing 51 of 51 customers.')).toBeFocused();
 
     // A customer past the first 50 is found by the search, and clearing back to the shared start draws 50 again.
     await page.getByLabel('Search').fill(last);

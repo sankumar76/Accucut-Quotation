@@ -46,8 +46,11 @@ describe('reading a refused preview', () => {
       { code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: ['Mobile No.'] },
       { code: 'IMPORT_HEADING_TWICE', headings: ['Customer Code', 'Customer Short Name'] },
       { code: 'IMPORT_COLUMN_UNNAMED', columns: ['L'] },
+      { code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3'], count: 1 },
     ] as const;
     for (const refusal of refusals) expect(toImportRefusal(refusal)).toEqual(refusal);
+    expect(toImportRefusal({ code: 'IMPORT_MERGED_CELLS', ranges: 'E3:F3', count: 1 })).toBeNull();
+    expect(toImportRefusal({ code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3'] })).toBeNull();
     expect(toImportRefusal({ code: 'IMPORT_HEADING_MISSING', missing: 'Mobile' })).toBeNull();
     expect(toImportRefusal({ code: 'NOT_A_REFUSAL' })).toBeNull();
     expect(toImportRefusal(null)).toBeNull();
@@ -103,6 +106,17 @@ describe('the words of a refused file (SCR-28, ux-spec 0.48 section 0.11.13)', (
     expect(refusalSentence({ code: 'IMPORT_TOO_MANY_ROWS', rows: 123456, limit: 2000 })).toContain('has 123,456 customers.');
   });
 
+  it('merged cells: names the ranges as "first cell to last cell", says how to unmerge and that the value stays in the first cell only (ux-spec 0.94)', () => {
+    expect(refusalSentence({ code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3'], count: 1 })).toBe(
+      `The sheet "Customer Master" has merged cells: E3 to F3. Unmerge them in Excel (Home, Merge & Center, Unmerge Cells). Only the first cell keeps the value, so type it into the other cells that need it, because an empty cell clears that field. Save the file and choose it again. ${END}`,
+    );
+    expect(refusalSentence({ code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3', 'C5:C9', 'H12:I12'], count: 3 })).toContain('has merged cells: E3 to F3, C5 to C9 and H12 to I12. ');
+    // The server sends the first five and how many there are.
+    const first = ['B2:B3', 'C2:C3', 'D2:D3', 'E2:E3', 'F2:F3'];
+    expect(refusalSentence({ code: 'IMPORT_MERGED_CELLS', ranges: first, count: 8 })).toContain('has merged cells: B2 to B3, C2 to C3, D2 to D3, E2 to E3, F2 to F3 and 3 more. ');
+    expect(refusalDetail({ code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3'], count: 1 })).toEqual({ title: null, groups: [], template: null, note: null });
+  });
+
   it('could not open: one sentence for every cause, and it never says which', () => {
     expect(refusalSentence({ code: 'IMPORT_FILE_UNREADABLE' })).toBe(
       `We could not open the file. It may be damaged or protected with a password. Save a copy without a password and choose it again. ${END}`,
@@ -127,6 +141,7 @@ describe('the words of a refused file (SCR-28, ux-spec 0.48 section 0.11.13)', (
       { code: 'IMPORT_HEADING_MISSING', missing: ['Mobile'], extra: [] },
       { code: 'IMPORT_HEADING_TWICE', headings: ['Email'] },
       { code: 'IMPORT_COLUMN_UNNAMED', columns: ['L'] },
+      { code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3'], count: 1 },
     ];
     for (const refusal of refusals) expect(refusalSentence(refusal)).toMatch(/No customer was read and nothing was changed\.$/);
   });

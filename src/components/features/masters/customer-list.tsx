@@ -47,6 +47,9 @@ export interface CustomerListProps {
   readonly onDelete: (item: CustomerSummaryRow, button: HTMLButtonElement, byKeyboard: boolean) => void;
 }
 
+/** What the paging control calls the rows of this list (ux-spec 0.94, SCR-12 "Paging"). */
+const CUSTOMER_NOUN = { one: 'customer', many: 'customers' } as const;
+
 /** The Rates cell and line: how many differ, or that none does. Text, not colour alone. */
 function RatesText({ differ }: { readonly differ: number }) {
   return differ === 0 ? <span className="text-ink-3">{ALL_DEFAULT}</span> : <span>{differText(differ)}</span>;
@@ -204,7 +207,7 @@ function CustomerCards(props: CustomerListProps) {
 /** Both layouts draw the same 50 customers, then 50 more for each press of "Show 50 more" (DEF-248): the whole list is in the page's data, so the search still covers all of it. */
 export function CustomerList(props: CustomerListProps) {
   return (
-    <Paged items={props.items} label="customers" footerClassName="border-t border-border px-s-4 py-s-3 md:px-s-5">
+    <Paged items={props.items} noun={CUSTOMER_NOUN} countsWithNoun footerClassName="border-t border-border px-s-4 py-s-3 md:px-s-5">
       {(shown) => (
         <>
           <div className="hidden md:block">
