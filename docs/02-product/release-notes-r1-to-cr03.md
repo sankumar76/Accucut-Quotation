@@ -2,7 +2,7 @@
 
 > **Draft for the CR-03 G8 recommendation.** One combined note for everything since Release 1 (the Release 1 G8 head,
 > `543cb520`): the customer master and Excel import (CR-04), checkpoints that include master data (CR-03), and the fixes
-> since. Written from the merge log `543cb520..7c49b989`, the final CR-04 QA report, PRD 6.7 and 6.8, ADR-022, the ux-spec, architecture 9.7.2, the two
+> since. Written from the merge log `543cb520..b0872c12`, the final CR-04 QA report, PRD 6.7 and 6.8, ADR-022, the ux-spec, architecture 9.7.2, the two
 > migration files, `docs/project-state.md`, the decision log, the DL-941 pre-check sheet, the AQP-681 acceptance report,
 > the AQP-680 rehearsal record and Jira. The decisions of 2026-12-28 below are as relayed by the coordinator. Nothing here
 > is a promise of a date.
@@ -129,7 +129,7 @@ Defects found and fixed inside the new work before this release (DEF-241, DEF-24
 | Defect | Summary | State |
 |--------|---------|-------|
 | DEF-244 (AQP-689) | The revert preview and the revert count read each part once, so a checkpoint whose revert removes many materials no longer times out. Revert speed (95th percentile): 1,201 ms; preview: 455 ms (NFR-033, test runner) | Merged (#1238, `7c49b989`) |
-| DEF-248 (AQP-693) | The Customers list shows 50 customers at a time, with **Show 50 more**; the search still covers the whole list. If an import is saved but its result cannot be shown, the screen says so ("The import finished, but we could not show the result.") and points to the audit log. A workbook with merged cells in the customer data columns or across the headings is refused whole, and the merged cells are named | Merging before the candidate |
+| DEF-248 (AQP-693) | The Customers list shows 50 customers at a time, with **Show 50 more**; the search still covers the whole list. If an import is saved but its result cannot be shown, the screen says so ("The import finished, but we could not show the result.") and points to the audit log. A workbook is refused whole, and the merged cells are named, when a merge starts in row 1 and spans two or more columns, or covers a customer data column (Customer Code to GSTIN). A merge in one column only, in S.No or in a column of your own, is ignored | Merged (#1239, `b0872c12`) |
 | DEF-245 (AQP-690) | The words on the checkpoint screens are matched to the approved mock-up | Merging before the candidate |
 
 ## Known Issues & Workarounds
@@ -144,7 +144,7 @@ Defects found and fixed inside the new work before this release (DEF-241, DEF-24
 | R-3 | The revert window, delete window and Deleted checkpoints on a phone were not seen by hand at acceptance. The DL runs it on the G8 candidate once it is deployed. **result: <pending>** | If a button cannot be reached on a phone, use a computer | Depends on the result |
 | NFR-033 (RISK-067) | The revert speed target (95 of 100 reverts within 5 seconds) is **not yet judged on the real host.** Test-runner readings pass (latest on the revert code, with DEF-244: revert 1,201 ms, preview 455 ms) but say nothing about the host. CR-03 releases now | None needed | Stays open until H1 |
 | DEF-087, DEF-163 (Sev-2, Windows route and safe database updates) | Carried on the DL's word until the local install test (**KG-12**). **This release is for the hosted route only** | Do not use it on a Windows install | The local install test, if the customer chooses a local install |
-| DEF-173 (Sev-2, local folder paths for a network folder) | To be checked and closed by QA. **result: <pending>** | None recorded | <pending QA> |
+| DEF-173 (Sev-2, local folder paths for a network folder) | **Closed by QA on 2026-12-28.** The network folder accepts local, network and mapped-drive paths and web addresses, checked by unit and end-to-end tests in CI. The update check on an installed server was **not run**; it is added to the local install test (**KG-12**) | None needed | The update check, with KG-12 |
 
 ### Other limits of the new work
 
