@@ -53,7 +53,7 @@ test.describe('a form the client draws is never held (F-4)', () => {
 
   test('the customer page in edit mode, reached by the pencil inside the app, is drawn with its submit button enabled', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await recordInsertedSubmitButtons(page);
     await rowOf(page, customer.name).getByRole('button', { name: `Edit ${customer.name}` }).click();
     await expect(page.getByRole('heading', { level: 1, name: customer.name })).toBeVisible();

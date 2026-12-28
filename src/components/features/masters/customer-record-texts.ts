@@ -19,7 +19,7 @@ export const EDITING_BADGE = 'Editing';
 export const CUSTOMER_DETAILS_TITLE = 'Customer details';
 export const PHONES_CARD_ID = 'customer-phones-title';
 export const phonesTitle = (count: number): string => `Phone numbers (${count})`;
-export const PHONES_EDIT_HINT = 'Up to 10 phone numbers. They are the Mobile column of your Excel list. Nothing is saved until you save.';
+export const PHONES_EDIT_HINT = 'Up to 10 phone numbers. They are the Mobile column of your Excel list. Nothing is saved until you save the customer.';
 export const DETAILS_EDIT_HINT = 'Only Short name and Customer name are required.';
 export const NOT_ENTERED = 'Not entered';
 export const NO_PHONES_YET = 'No phone numbers yet.';

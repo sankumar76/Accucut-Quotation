@@ -86,5 +86,6 @@ export function CustomerResults({ customers, changeSaved }: CustomerResultsProps
   }
   const onDelete = (item: CustomerSummaryRow, button: HTMLButtonElement, byKeyboard: boolean): void =>
     customers.remove.onDelete({ id: item.id, name: item.name }, button, byKeyboard);
-  return <CustomerList items={list.shown} onEdit={customers.onEdit} onOpen={customers.onOpen} pendingOpener={customers.remove.loader.pending ? customers.remove.pressed : null} onDelete={onDelete} />;
+  // Keyed by what is searched for, so paging starts again at the first 50 when the search changes (as the import preview does when its filter changes).
+  return <CustomerList key={list.query.trim().toLowerCase()} items={list.shown} onEdit={customers.onEdit} onOpen={customers.onOpen} pendingOpener={customers.remove.loader.pending ? customers.remove.pressed : null} onDelete={onDelete} />;
 }

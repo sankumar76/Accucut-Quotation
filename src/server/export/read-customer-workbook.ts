@@ -7,6 +7,7 @@ import {
   decideHeader,
   hasEveryKey,
   IMPORT_DATA_KEYS,
+  mergedCellsRefusal,
   normaliseHeading,
   unnamedColumnRefusal,
   type HeaderCell,
@@ -67,6 +68,9 @@ export async function readCustomerWorkbook(bytes: Uint8Array): Promise<WorkbookR
   for (let column = 1; column <= sheet.columnCount; column += 1) {
     headings.push({ column, text: headingText(readCellValue(headerRow.getCell(column).value), column) });
   }
+  // Before the header checks: a merged heading reads as a heading twice or as one missing. `model` is asked for only when there is a merge, since it builds the whole sheet.
+  const merged = sheet.hasMerges ? mergedCellsRefusal(sheet.model.merges, headings) : null;
+  if (merged !== null) return refused(merged);
   const header = decideHeader(headings);
   if (!header.ok) return refused(header.refusal);
 

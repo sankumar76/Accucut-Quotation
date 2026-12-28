@@ -245,9 +245,9 @@ describe('the panels', () => {
     expect(markup).toContain('EXQUIET');
   });
 
-  it('shows 50 rows and "Show 50 more" for a list of 60 (AC-5)', () => {
+  it('shows 50 rows and "Show 10 more" for a list of 60: the button names the real number (AC-5; ux-spec 0.94)', () => {
     const markup = html(previewOf(Array.from({ length: 60 }, (_, index) => add(index + 2))));
-    expect(markup).toContain('Show 50 more');
+    expect(markup).toContain('Show 10 more<span class="sr-only"> rows of rows to add</span>');
     expect(markup).toContain('Showing 50 of 60.');
     expect(markup).toContain('EXADD51');
     expect(markup).not.toContain('EXADD52');
@@ -373,11 +373,11 @@ describe('below 768 px the Add, Problems and Warnings tabs are card lists, and t
     expect(markup.split('[overflow-wrap:anywhere]').length - 1).toBeGreaterThanOrEqual(2);
   });
 
-  it('shows 50 cards and "Show 50 more" with the same live count as the table (ux-spec 0.57 part 10)', () => {
+  it('shows 50 cards and "Show 10 more" with the same live count as the table (ux-spec 0.57 part 10)', () => {
     const markup = panel('add', Array.from({ length: 60 }, (_, index) => add(index + 2)));
     // One "Excel row" line for each card (the card holds lists of its own, so `li` would count them too).
     expect(cardList(markup, 'Customers the file adds').split('Excel row ').length - 1).toBe(50);
-    expect(markup).toContain('Show 50 more');
+    expect(markup).toContain('Show 10 more');
   });
 });
 

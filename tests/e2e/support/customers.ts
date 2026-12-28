@@ -113,11 +113,18 @@ export async function setRates(page: Page, customer: MadeCustomer, rates: Readon
 /** The Add customer link of the page header (CR-04: a link to the New customer page, not a dialog). An empty list shows a second one in its empty state, so the first is meant. */
 export const addButton = (page: Page): Locator => page.getByRole('link', { name: ADD }).first();
 
-/** Opens the list and waits for the Add customer link. */
-export async function openCustomers(page: Page): Promise<void> {
+/** Types a customer's name in the list's Search box, once the box is live. The list draws 50 customers at a time (DEF-248) and the database holds more, so a test that looks for a row searches for it first. */
+export async function searchCustomers(page: Page, name: string): Promise<void> {
+  await waitUntilHydrated(page, '#customer-search', 'onChange');
+  await page.getByLabel('Search').fill(name);
+}
+
+/** Opens the list and waits for the Add customer link. With `find`, the list is searched for that customer. */
+export async function openCustomers(page: Page, find?: string): Promise<void> {
   await page.goto('/masters/customers');
   await expect(page.getByRole('heading', { level: 1, name: TITLE })).toBeVisible();
   await expect(addButton(page)).toBeVisible();
+  if (find !== undefined) await searchCustomers(page, find);
 }
 
 /** Opens the New customer page and waits for its form to be live (a press before React attaches the handler is a plain form post, DEF-011, DEF-205). */

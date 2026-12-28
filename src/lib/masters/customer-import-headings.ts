@@ -1,3 +1,4 @@
+import { CUSTOMER_IMPORT_MERGED_RANGES_NAMED } from './customer-import-limits';
 import type { ImportRefusal } from './customer-import-preview';
 
 /**
@@ -46,6 +47,12 @@ export const CUSTOMER_IMPORT_HEADINGS: ReadonlyArray<ImportHeading> = [
 /** A heading or a sheet name as it is compared: surrounding spaces and capital letters do not matter. */
 export function normaliseHeading(text: string): string {
   return text.trim().toLowerCase();
+}
+
+/** The column of the record a heading text names, by its own words or its synonym; none for a column of the Admin's own. */
+function headingEntry(text: string): ImportHeading | undefined {
+  const wanted = normaliseHeading(text);
+  return CUSTOMER_IMPORT_HEADINGS.find((entry) => normaliseHeading(entry.heading) === wanted || entry.synonyms.some((synonym) => normaliseHeading(synonym) === wanted));
 }
 
 /** A heading squashed for the rename guess: lower case, with everything that is not a letter or a digit taken out (spaces, dots, hyphens, underscores, slashes). */
@@ -98,6 +105,33 @@ export interface HeaderCell {
   readonly text: string | null;
 }
 
+/** A merged range as ExcelJS writes it, `E3:F3` (a sheet name before it is not part of it). */
+const MERGED_RANGE = /([A-Z]+)([0-9]+):([A-Z]+)([0-9]+)$/u;
+
+const columnNumber = (letters: string): number => [...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0);
+
+/**
+ * The refusal for merged cells, or `null` (step 6b of ADR-023 11.3, before the header checks; ux-spec 0.94). ExcelJS gives every cell of a merged range the first cell's value, so a merge would copy one value into
+ * cells the Admin never typed. A range refuses the file when it covers one of the ten data columns, in row 1 or below, or spans two or more columns from row 1, wherever it starts (Excel keeps only the first cell's
+ * text, so it always hides a heading). A column is a data column when its row-1 text, read through any merge, is a data heading or the synonym. So a merged heading gives this refusal and not "heading missing" or
+ * "heading twice". A merge in one column only, in S.No or in an ignored column, does not count. The answer holds positions only, never a cell's value.
+ */
+export function mergedCellsRefusal(merges: ReadonlyArray<string>, headings: ReadonlyArray<HeaderCell>): ImportRefusal | null {
+  const dataColumns = headings.filter((cell) => cell.text !== null && (headingEntry(cell.text)?.key ?? 'sNo') !== 'sNo').map((cell) => cell.column);
+  const faulty = merges
+    .flatMap((merge) => {
+      const found = MERGED_RANGE.exec(merge);
+      if (found === null) return [];
+      const [range, left = '', top, right = ''] = found;
+      const [from, to] = [columnNumber(left), columnNumber(right)];
+      const acrossHeadings = Number(top) === 1 && from !== to;
+      return acrossHeadings || dataColumns.some((column) => column >= from && column <= to) ? [{ range, top: Number(top), left: from }] : [];
+    })
+    .sort((a, b) => a.top - b.top || a.left - b.left);
+  if (faulty.length === 0) return null;
+  return { code: 'IMPORT_MERGED_CELLS', ranges: faulty.slice(0, CUSTOMER_IMPORT_MERGED_RANGES_NAMED).map((entry) => entry.range), count: faulty.length };
+}
+
 export interface HeaderAccepted {
   readonly ok: true;
   /** The column (from 1) of each of the 11 fields. */
@@ -134,7 +168,7 @@ export function decideHeader(cells: ReadonlyArray<HeaderCell>): HeaderDecision {
       continue;
     }
     const wanted = normaliseHeading(cell.text);
-    const match = CUSTOMER_IMPORT_HEADINGS.find((entry) => normaliseHeading(entry.heading) === wanted || entry.synonyms.some((synonym) => normaliseHeading(synonym) === wanted));
+    const match = headingEntry(cell.text);
     if (match === undefined) {
       ignored.push({ column: cell.column, heading: cell.text.trim() });
       continue;

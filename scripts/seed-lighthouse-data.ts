@@ -24,6 +24,9 @@ import { createUserRepository } from '../src/server/repositories/user-repository
 import {
   COST_CODE,
   CUSTOMER_COUNT,
+  CUSTOMER_EMAIL_DOMAIN,
+  CUSTOMER_VOLUME_COUNT,
+  INVENTED_PHONES,
   FOLDER_PATH,
   INVENTED_EXCHANGE_RATES,
   INVENTED_MATERIAL,
@@ -73,15 +76,29 @@ async function seedPeople(client: Client, engineer: { readonly email: string; re
   return { leadId, engineerIds, measurementEngineerId };
 }
 
+/**
+ * The invented customers from 1 up to `count`, each with two phone numbers (the list's text and its rows, as the app writes them), an e-mail address and a rate for every Process Master item.
+ * One who is there already is left as they are, so the same call tops the planning volume up to the volume reading of DEF-248.
+ */
+async function seedCustomers(client: Client, count: number): Promise<void> {
+  await client.$executeRaw`INSERT INTO customers (name, short_name, email, phone)
+    SELECT 'Invented customer ' || lpad(g::text, 4, '0'), 'LH' || lpad(g::text, 4, '0'), 'buyer-' || lpad(g::text, 4, '0') || '@' || ${CUSTOMER_EMAIL_DOMAIN},
+           (${INVENTED_PHONES}::text[])[1 + (g % 5)] || ', ' || (${INVENTED_PHONES}::text[])[6 + (g % 5)]
+    FROM generate_series(1, ${count}::int) g ON CONFLICT DO NOTHING`;
+  await client.$executeRaw`INSERT INTO customer_phones (customer_id, position, number)
+    SELECT c.id, p.position::smallint, p.number FROM customers c CROSS JOIN LATERAL unnest(string_to_array(c.phone, ', ')) WITH ORDINALITY AS p(number, position)
+    WHERE c.name LIKE 'Invented customer %' ON CONFLICT DO NOTHING`;
+  // One rate for every item of every customer (SPEC section 4.2 rule 1): 500 x 50 = 25,000 rows. The 15 seed items have a default of 0, so their rate here is typed, as an Admin types it.
+  await client.$executeRaw`INSERT INTO customer_rates (customer_id, process_item_id, value)
+    SELECT c.id, p.id, ${INVENTED_RATE}::numeric FROM customers c CROSS JOIN process_items p WHERE c.name LIKE 'Invented customer %' ON CONFLICT DO NOTHING`;
+}
+
 /** The masters at the planning volume. Returns the first customer's ID and the first material's, which the two estimates use. */
 async function seedMasters(client: Client, leadId: string): Promise<{ readonly customerId: string; readonly materialId: string }> {
   const extraItems = PROCESS_ITEM_TOTAL - SEED_PROCESS_ITEM_COUNT;
   await client.$executeRaw`INSERT INTO process_items (name, unit, default_value)
     SELECT 'Invented process item ' || lpad(g::text, 2, '0'), 'per unit', ${INVENTED_RATE}::numeric FROM generate_series(1, ${extraItems}::int) g ON CONFLICT DO NOTHING`;
-  await client.$executeRaw`INSERT INTO customers (name, short_name) SELECT 'Invented customer ' || lpad(g::text, 4, '0'), 'LH' || lpad(g::text, 4, '0') FROM generate_series(1, ${CUSTOMER_COUNT}::int) g ON CONFLICT DO NOTHING`;
-  // One rate for every item of every customer (SPEC section 4.2 rule 1): 500 x 50 = 25,000 rows. The 15 seed items have a default of 0, so their rate here is typed, as an Admin types it.
-  await client.$executeRaw`INSERT INTO customer_rates (customer_id, process_item_id, value)
-    SELECT c.id, p.id, ${INVENTED_RATE}::numeric FROM customers c CROSS JOIN process_items p WHERE c.name LIKE 'Invented customer %' ON CONFLICT DO NOTHING`;
+  await seedCustomers(client, CUSTOMER_COUNT);
   await client.$executeRaw`INSERT INTO materials (material_in_drawing, material_considered, price_per_kg, specific_gravity, scrap_rate)
     SELECT 'Invented material ' || lpad(g::text, 3, '0'), 'Invented material ' || lpad(g::text, 3, '0'),
            ${INVENTED_MATERIAL.pricePerKg}::numeric, ${INVENTED_MATERIAL.specificGravity}::numeric, ${INVENTED_MATERIAL.scrapRate}::numeric
@@ -143,12 +160,29 @@ async function isSeeded(client: Client): Promise<boolean> {
   return rows[0]?.found === true;
 }
 
-async function run(): Promise<void> {
-  const engineer = { email: required('MEASUREMENT_ENGINEER_EMAIL'), password: required('MEASUREMENT_ENGINEER_PASSWORD') };
-  const origin = (process.env['LHCI_BASE_URL'] ?? 'http://localhost:3000').replace(/\/+$/, '');
+/** A client of the throwaway database of the job, and of no other. */
+function throwawayClient(): Client {
   const { DATABASE_URL } = loadDatabaseEnv();
   assertThrowawayDatabase(DATABASE_URL, process.env['NODE_ENV']);
-  const client = createPrismaClient('script', DATABASE_URL);
+  return createPrismaClient('script', DATABASE_URL);
+}
+
+/** `--top-up-customers`: the customers alone, up to the volume reading of the list (DEF-248). It signs nobody in and needs no server. */
+async function topUpCustomers(): Promise<void> {
+  const client = throwawayClient();
+  try {
+    await seedCustomers(client, CUSTOMER_VOLUME_COUNT);
+    process.stdout.write(`seed-lighthouse-data: the customers were topped up to ${CUSTOMER_VOLUME_COUNT} customers.\n`);
+  } finally {
+    await client.$disconnect();
+  }
+}
+
+async function run(): Promise<void> {
+  if (process.argv.includes('--top-up-customers')) return topUpCustomers();
+  const engineer = { email: required('MEASUREMENT_ENGINEER_EMAIL'), password: required('MEASUREMENT_ENGINEER_PASSWORD') };
+  const origin = (process.env['LHCI_BASE_URL'] ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const client = throwawayClient();
   try {
     if (await isSeeded(client)) {
       process.stdout.write('seed-lighthouse-data: the data is already there; nothing was changed.\n');

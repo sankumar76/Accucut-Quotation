@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { UNREADABLE_WHY } from './customer-import-cells';
-import { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_FILE_TOO_LARGE_MESSAGE } from './customer-import-limits';
+import { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_MERGED_RANGES_NAMED, CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_FILE_TOO_LARGE_MESSAGE } from './customer-import-limits';
 
 // Written in `customer-import-limits.ts`, which has no import, so the page's client code can read them without zod; re-exported so every other file reads them from here as before.
 export { CUSTOMER_IMPORT_MAX_FILE_BYTES, CUSTOMER_IMPORT_MAX_ROWS, CUSTOMER_IMPORT_PREVIEW_VERSION, IMPORT_FILE_TOO_LARGE_MESSAGE };
@@ -242,6 +242,7 @@ export type CustomerImportPreview = z.infer<typeof customerImportPreviewSchema>;
  *  - `IMPORT_HEADING_MISSING` (422): `missing` are the template headings the file lacks, `extra` the headed columns that are not in the template; `renamedFrom` is never guessed here.
  *  - `IMPORT_HEADING_TWICE` (422): `headings` are the headings that appear more than once, each by the template's spelling, except that a synonym that stands alone (`Customer Short Name` twice, with no `Customer Code`) is named as it is, since `Customer Code` is not in the file (SQR-583-18). When the heading and its synonym are both in the file, the pair is named once, as `Customer Code`, and `synonymPair: true` says so, so the screen can word it as the pair (a heading twice any other way carries no such flag).
  *  - `IMPORT_COLUMN_UNNAMED` (422): `columns` are the letters of the columns that hold data and have no heading.
+ *  - `IMPORT_MERGED_CELLS` (422): merged cells cover a data column. `ranges` are the first five such ranges (`E3:F3`), by top row and then left column; `count` is how many there are.
  *  - `IMPORT_FILE_TOO_LARGE` (413) and the 400 `MALFORMED_UPLOAD` are the upload's own refusals and carry no member.
  */
 export const IMPORT_REFUSAL_CODES = [
@@ -252,6 +253,7 @@ export const IMPORT_REFUSAL_CODES = [
   'IMPORT_HEADING_MISSING',
   'IMPORT_HEADING_TWICE',
   'IMPORT_COLUMN_UNNAMED',
+  'IMPORT_MERGED_CELLS',
 ] as const;
 export type ImportRefusalCode = (typeof IMPORT_REFUSAL_CODES)[number];
 
@@ -267,6 +269,11 @@ export const importRefusalSchema = z.discriminatedUnion('code', [
   z.strictObject({ code: z.literal('IMPORT_HEADING_MISSING'), missing: z.array(text).min(1), extra: z.array(text) }),
   z.strictObject({ code: z.literal('IMPORT_HEADING_TWICE'), headings: z.array(text).min(1), synonymPair: z.literal(true).optional() }),
   z.strictObject({ code: z.literal('IMPORT_COLUMN_UNNAMED'), columns: z.array(z.string().regex(/^[A-Z]{1,3}$/)).min(1) }),
+  z.strictObject({
+    code: z.literal('IMPORT_MERGED_CELLS'),
+    ranges: z.array(z.string().regex(/^[A-Z]{1,3}[0-9]{1,7}:[A-Z]{1,3}[0-9]{1,7}$/)).min(1).max(CUSTOMER_IMPORT_MERGED_RANGES_NAMED),
+    count: z.number().int().positive(),
+  }),
 ]);
 export type ImportRefusal = z.infer<typeof importRefusalSchema>;
 

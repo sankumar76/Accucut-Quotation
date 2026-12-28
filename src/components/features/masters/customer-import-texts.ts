@@ -38,6 +38,13 @@ export const BUSY_TITLE = 'The portal is busy with other files.';
 export const BUSY_TEXT = 'Wait a moment and press Preview import again. Nothing was changed.';
 export const COULD_NOT_CHECK_TITLE = 'We could not check the file.';
 export const COULD_NOT_CHECK_TEXT = 'Check your connection and try again. Nothing was changed.';
+/**
+ * The import was applied but the result view did not load (ux-spec 0.94, "Result not shown"; CR-04 final review STD-01). The words stay true when the confirm saved no customer, and never say that nothing was changed.
+ */
+export const RESULT_NOT_SHOWN_TITLE = 'The import finished, but we could not show the result.';
+export const RESULT_NOT_SHOWN_TEXT = 'Its changes are saved. To see what was saved and any rows that were skipped, open the Audit log and look for the Customer import entry.';
+export const OPEN_AUDIT_LOG = 'Open the Audit log';
+export const BACK_TO_CUSTOMERS = 'Back to customers';
 export const MALFORMED_UPLOAD_TEXT = 'We could not read the upload. Choose the file again, then press Preview import.';
 export const NOT_XLSX_AFTER = 'is not an Excel Workbook (.xlsx). Save it as an Excel Workbook (.xlsx) and choose it again.';
 export const OLD_XLS_AFTER = 'is an older Excel format. Save it as an Excel Workbook (.xlsx) and choose it again.';
@@ -51,11 +58,11 @@ const NAMES_SHOWN = 5;
 
 /**
  * A list of names the way the spec writes it (ux-spec 0.11.13): `"A"`, `"A" and "B"`, `"A", "B" and "C"`; more than five show the first five and `and 3 more`. Column letters are written without quotes, as in
- * `Column L holds data`.
+ * `Column L holds data`. `total` is for a list the server has already cut: how many there are in all.
  */
-export function namesList(names: ReadonlyArray<string>, quote = true): string {
+export function namesList(names: ReadonlyArray<string>, quote = true, total = names.length): string {
   const shown = names.slice(0, NAMES_SHOWN).map((name) => (quote ? `"${name}"` : name));
-  const more = names.length - shown.length;
+  const more = total - shown.length;
   if (more > 0) return `${shown.join(', ')} and ${more} more`;
   const last = shown.at(-1);
   return shown.length < 2 || last === undefined ? shown.join('') : `${shown.slice(0, -1).join(', ')} and ${last}`;
@@ -96,6 +103,11 @@ export function refusalSentence(refusal: ImportRefusal): string {
       return refusal.synonymPair === true && refusal.headings.length === 1
         ? `Row 1 has both "Customer Code" and "Customer Short Name". They mean the same column, so the portal cannot tell which one to read. Keep one of them. ${REFUSED_END}`
         : `Row 1 has ${namesList(repeatedHeadings(refusal))} more than once. Keep one column for each heading. ${REFUSED_END}`;
+    case 'IMPORT_MERGED_CELLS': {
+      // A range is written as its first cell, "to", its last cell (ux-spec 0.94).
+      const ranges = namesList(refusal.ranges.map((range) => range.replace(':', ' to ')), false, refusal.count);
+      return `The sheet "Customer Master" has merged cells: ${ranges}. Unmerge them in Excel (Home, Merge & Center, Unmerge Cells). Only the first cell keeps the value, so type it into the other cells that need it, because an empty cell clears that field. Save the file and choose it again. ${REFUSED_END}`;
+    }
     case 'IMPORT_COLUMN_UNNAMED': {
       const one = refusal.columns.length === 1;
       const letters = namesList(refusal.columns, false);
@@ -216,6 +228,7 @@ export function refusalDetail(refusal: ImportRefusal): RefusalDetail {
     case 'IMPORT_FILE_UNREADABLE':
     case 'IMPORT_NO_ROWS':
     case 'IMPORT_TOO_MANY_ROWS':
+    case 'IMPORT_MERGED_CELLS':
       return NO_DETAIL;
   }
 }
@@ -229,7 +242,7 @@ export const FILE_HELP_TABLE_TITLE = 'The 11 headings of the file';
 export const FILE_HELP_PARAGRAPH: readonly [string, string, string] = [
   'One sheet named ',
   'Customer Master',
-  '. Row 1 holds these 11 headings, each once, in columns A to K. Capitals and spaces around a heading do not matter, and the columns can be in any order. "Customer Short Name" is accepted in place of "Customer Code". Every heading must be there, even when its cells are empty; only Customer Code and Customer Name need a value. A column of your own, with its own heading, is ignored. A column with data and no heading is not accepted. Every other row is one customer. Fonts, widths and colours do not matter.',
+  '. Row 1 holds these 11 headings, each once, in columns A to K. Capitals and spaces around a heading do not matter, and the columns can be in any order. "Customer Short Name" is accepted in place of "Customer Code". Every heading must be there, even when its cells are empty; only Customer Code and Customer Name need a value. A column of your own, with its own heading, is ignored. A column with data and no heading is not accepted. Cells must not be merged. Every other row is one customer. Fonts, widths and colours do not matter.',
 ];
 
 /** What each column holds, by its key: a record, so that a column added to the template cannot be left without words. */

@@ -25,6 +25,7 @@ import { CustomerListDownloadButton } from './customer-list-download-view';
 import { resetBefore, useCustomerListDownload, type CustomerListDownload, type CustomerListDownloadState } from './use-customer-list-download';
 import {
   announcement,
+  BACK_TO_CUSTOMERS,
   BUSY_TEXT,
   CANCELLED_TEXT,
   BUSY_TITLE,
@@ -48,9 +49,12 @@ import {
   IMPORT_STEPS,
   IMPORT_TITLE,
   MALFORMED_UPLOAD_TEXT,
+  OPEN_AUDIT_LOG,
   PREVIEW_BUTTON,
   REFUSED_TITLE,
   REMOVE_FILE,
+  RESULT_NOT_SHOWN_TEXT,
+  RESULT_NOT_SHOWN_TITLE,
   SHORT_HINT,
   refusalDetail,
   refusalSentence,
@@ -119,6 +123,29 @@ function refusalNotice(refusal: PreviewRefusal) {
   return null;
 }
 
+/**
+ * In place of the result when its view did not load (ux-spec 0.94, "Result not shown"): the import is saved, so this is a warning that says where to see it, with no "try again" (a reload would lose the result).
+ */
+function resultNotShown(onLeave: () => void) {
+  return (
+    <>
+      <Notice tone="warn" title={RESULT_NOT_SHOWN_TITLE} focusId={NOTICE_ID}>
+        {RESULT_NOT_SHOWN_TEXT}
+      </Notice>
+      <div className="flex flex-wrap gap-s-3">
+        <Button asChild>
+          <Link href="/audit">{OPEN_AUDIT_LOG}</Link>
+        </Button>
+        <Button variant="secondary" asChild>
+          <Link href="/masters/customers" onClick={onLeave}>
+            {BACK_TO_CUSTOMERS}
+          </Link>
+        </Button>
+      </div>
+    </>
+  );
+}
+
 /** The refusals whose card carries the primary button in its foot (the three header refusals, as drawn); the others have it in a row under the card (or alone). */
 const HEADER_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED'];
 
@@ -126,7 +153,7 @@ const HEADER_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_M
  * The refusals that offer the current list beside "Choose another file" (ux-spec 0.11.14 part 8; AQP-585 AC-8): the file's own layout is what is wrong, and the current list is the template that has the right one. Not "too many
  * rows" or "cannot be opened": the template does not help there.
  */
-const TEMPLATE_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED', 'IMPORT_SHEET_MISSING', 'IMPORT_NO_ROWS'];
+const TEMPLATE_REFUSALS: ReadonlyArray<ImportRefusal['code']> = ['IMPORT_HEADING_MISSING', 'IMPORT_HEADING_TWICE', 'IMPORT_COLUMN_UNNAMED', 'IMPORT_SHEET_MISSING', 'IMPORT_NO_ROWS', 'IMPORT_MERGED_CELLS'];
 
 function ChooseAnotherButton({ onClick }: { readonly onClick: () => void }) {
   return (
@@ -155,7 +182,7 @@ function ChipGroup({ group }: { readonly group: RefusalGroup }) {
 
 /**
  * The page of a whole-file refusal below the notice: the card "What does not match" with its groups (each label an `h3`) and the paragraph, and "Choose another file" as the primary button, in the card's foot for the
- * three header refusals and in a row under the card, or alone, for the others. No file box and no "How this import works" (0.11.14 part 3). In five refusals "Download the current list" is beside the primary button, with
+ * three header refusals and in a row under the card, or alone, for the others. No file box and no "How this import works" (0.11.14 part 3). In six refusals "Download the current list" is beside the primary button, with
  * the same words and states as elsewhere, and after a download the one line of what the list holds and that it is the template (0.11.14 part 8).
  */
 export function RefusalPage({ refusal, onChooseAnother, download }: { readonly refusal: ImportRefusal; readonly onChooseAnother: () => void; readonly download: CustomerListDownloadState }) {
@@ -217,7 +244,8 @@ export function CustomerImportScreen() {
   const cancel = resetBefore(download.reset, cancelImport);
   const { Component: PreviewView, failed: previewViewFailed } = useLazyComponent<PreviewViewProps>(loadPreviewView, phase.step === 'preview');
   const { Component: ConfirmDialog } = useLazyComponent<ConfirmDialogProps>(loadConfirmDialog, phase.step === 'preview');
-  const { Component: ResultView, failed: resultViewFailed } = useLazyComponent<ResultViewProps>(loadResultView, phase.step === 'result');
+  // `gaveUp`, not `failed`: `failed` is already true while the second try to load is on its way.
+  const { Component: ResultView, gaveUp: resultViewGaveUp } = useLazyComponent<ResultViewProps>(loadResultView, phase.step === 'result');
   const input = useRef<HTMLInputElement>(null);
   const chooseButton = useRef<HTMLButtonElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
@@ -232,7 +260,8 @@ export function CustomerImportScreen() {
   const showChosen = file !== null && problem === null;
   const refusedFile = phase.step === 'refused' && phase.refusal.kind === 'file' ? phase.refusal.refusal : null;
   const confirmNotice = phase.step === 'preview' && (confirm.failed || confirm.outOfDate);
-  const noticeShows = phase.step === 'failed' || confirmNotice || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
+  const resultNotDrawn = phase.step === 'result' && ResultView === null && resultViewGaveUp;
+  const noticeShows = resultNotDrawn || phase.step === 'failed' || confirmNotice || (phase.step === 'refused' && (phase.refusal.kind === 'file' || phase.refusal.kind === 'busy' || phase.refusal.kind === 'other'));
 
   // Focus goes to the notice when a check ends without a preview, once for each answer: the phase is a new object for each one, and nothing here runs while the Admin types or chooses.
   // After "Choose another file" the Choose state is back and focus goes to "Choose file"; the file dialog is not opened by itself (0.11.14 part 3).
@@ -284,18 +313,16 @@ export function CustomerImportScreen() {
       {phase.step === 'refused' ? refusalNotice(phase.refusal) : null}
       {phase.step === 'result' ? (
         ResultView === null ? (
-          <div aria-busy="true" className="flex flex-col gap-s-4">
-            {resultViewFailed ? (
-              <Notice tone="danger" title={COULD_NOT_CHECK_TITLE}>
-                {COULD_NOT_CHECK_TEXT}
-              </Notice>
-            ) : (
+          resultViewGaveUp ? (
+            resultNotShown(download.reset)
+          ) : (
+            <div aria-busy="true" className="flex flex-col gap-s-4">
               <Card className="flex flex-col gap-s-3 p-s-4">
                 <Skeleton className="h-s-4 w-full" />
                 <Skeleton className="h-s-4 w-full" />
               </Card>
-            )}
-          </div>
+            </div>
+          )
         ) : (
           <ResultView
             result={phase.result}
