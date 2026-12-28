@@ -4,6 +4,8 @@ import { createRevertPreviewRepository, type RevertPreviewRepository } from '@/s
 
 import { approvedEstimateOf, calculatedEstimateOf, openApprovedWorld, type ApprovedWorld } from '../../support/approved-world';
 import { defined } from '../../support/defined';
+import { idOf } from '../../support/calculation-database';
+import { completePartInputs } from '../../support/complete-part';
 import { keysOf, plantLockedEstimate, plantOpenEstimate, storedSnapshotOf, unusedId, type PlantedSnapshot } from '../../support/revert-preview-world';
 
 /**
@@ -155,5 +157,64 @@ describe('AC-C33b-4: lockedBlocked, the Approved and Quoted estimates whose part
     await plantLockedEstimate(world.db, { status: 'QUOTED', materialIds: [state.approved.materialId] });
     // Counted before: the real Approved one and the planted one that names both materials (2). The planted Quoted one counts now, and the planted Draft, which names the same material, does not.
     expect(await locked([state.approved.materialId])).toBe(3);
+  });
+});
+
+/**
+ * AQP-689 (PRF-01 of the final CR-03 review): many removed materials. The statement reads each part once, so its cost must not grow with the number of materials asked about, and the counts must be what
+ * one material at a time gives.
+ */
+describe('AQP-689: the material counts with many removed materials', () => {
+  const MANY = 1_000;
+  /** The parts of one large estimate: with one look at every part for every material, ${MANY} materials pass the statement time limit. */
+  const PARTS = 500;
+  const manyIds = (...used: ReadonlyArray<string>): string[] => [...Array.from({ length: MANY }, unusedId), ...used];
+
+  /** A part for each entry: its inputs hold the entry's text under field E. Siblings, inserted in one statement. */
+  async function addParts(estimateId: string, stored: ReadonlyArray<string>): Promise<void> {
+    await world.db.owner.query(
+      `INSERT INTO estimate_nodes (id, estimate_id, parent_id, sort_index, node_kind, inputs)
+       SELECT gen_random_uuid(), $1::uuid, NULL, t.place - 1, 'PART', jsonb_set($2::jsonb, ARRAY[$3::text], to_jsonb(t.stored))
+       FROM unnest($4::text[]) WITH ORDINALITY AS t(stored, place)`,
+      [estimateId, JSON.stringify(completePartInputs()), idOf('E'), stored],
+    );
+  }
+  const repeated = (stored: string, times: number): string[] => Array.from({ length: times }, () => stored);
+  const use = (removed: ReadonlyArray<string>) => world.db.transactions.run((tx) => previews.countEstimatesUsingMaterials(removed, tx));
+
+  it(`counts each open estimate once per material and each locked estimate once, among ${String(MANY)} materials nobody uses, within seconds at ${String(PARTS * 2)} parts`, async () => {
+    const [first, second, third, elsewhere] = [unusedId(), unusedId(), unusedId(), unusedId()];
+    const draft = await world.db.addEstimate({ status: 'DRAFT', engineer: true });
+    // Two parts with the first material and one with the second; an upper-case ID is the same material.
+    await addParts(draft, [first, first.toUpperCase(), second, ...repeated(elsewhere, PARTS - 3)]);
+    const prepared = await world.db.addEstimate({ status: 'PREPARED', engineer: true });
+    await addParts(prepared, [first]);
+    const approved = await world.db.addEstimate({ status: 'APPROVED', engineer: true });
+    await addParts(approved, [first, second, ...repeated(elsewhere, PARTS - 2)]);
+    await plantLockedEstimate(world.db, { status: 'QUOTED', materialIds: [third] });
+
+    const started = performance.now();
+    const counts = await use(manyIds(first, second.toUpperCase(), third));
+    const milliseconds = performance.now() - started;
+
+    expect(counts.openByMaterial).toEqual(new Map([[first, 2], [second, 1]]));
+    expect(counts.locked).toBe(2);
+    expect(milliseconds, `${milliseconds.toFixed(0)} ms`).toBeLessThan(5_000);
+  }, 120_000);
+
+  it('counts an ID only where it is a whole stored value, as before: not inside longer text, quoted words or the ID of another material', async () => {
+    const wanted = unusedId();
+    const draft = await world.db.addEstimate({ status: 'DRAFT', engineer: true });
+    await addParts(draft, [`see ${wanted}`, `${wanted} x`, `said "${wanted}" once`, unusedId()]);
+    const approved = await world.db.addEstimate({ status: 'APPROVED', engineer: true });
+    await addParts(approved, [`${wanted}-2`]);
+    expect(await use([wanted])).toEqual({ openByMaterial: new Map(), locked: 0 });
+  });
+
+  it('a material asked for twice, in either case, is one material', async () => {
+    const wanted = unusedId();
+    await plantLockedEstimate(world.db, { status: 'DRAFT', materialIds: [wanted] });
+    await plantLockedEstimate(world.db, { status: 'APPROVED', materialIds: [wanted] });
+    expect(await use([wanted, wanted.toUpperCase(), wanted])).toEqual({ openByMaterial: new Map([[wanted, 1]]), locked: 1 });
   });
 });

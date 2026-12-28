@@ -5,6 +5,7 @@ import { createMasterSnapshotRepository } from '@/server/repositories/master-sna
 
 import { defined } from '../../support/defined';
 import { formatReport, summarise } from '../../support/perf-stats';
+import { addRemovedMaterials, restoreRemovedMaterials } from '../../support/removed-materials';
 import { openPreviewVolume, VOLUME_CUSTOMERS, VOLUME_ITEMS, VOLUME_PASSWORD, type PreviewVolume } from '../../support/revert-preview-volume';
 
 /**
@@ -65,5 +66,19 @@ describe('AC-C33b-7: the preview at the NFR-011 ceiling', () => {
     const after = await volume.preview.previewRevert(volume.admin, volume.baseline);
     expect(after.outcome).toBe('nothing-to-revert');
     expect(after.base.masterState).toBe(hashMasterSnapshot(await createMasterSnapshotRepository(volume.world.db.prisma).readMasterSnapshot()));
+  }, 300_000);
+
+  it('with a hundred materials added since, the preview counts them all as removed and the estimate that names them as locked, and the revert removes the same (AQP-689)', async () => {
+    const removed = await addRemovedMaterials(volume.world.db, 100);
+    const answer = await volume.preview.previewRevert(volume.admin, volume.baseline);
+    expect(answer.outcome).toBe('ready');
+    expect(defined(answer.masters).materials).toEqual({ changed: 0, added: 0, removed: 100 });
+    expect(defined(answer.estimates).lockedBlocked).toBe(1);
+    const reverted = await volume.checkpoints.revertToCheckpoint(volume.admin, volume.baseline, { password: VOLUME_PASSWORD, baseVersion: answer.base.version, baseMasterState: answer.base.masterState });
+    expect(reverted.masters).toEqual(answer.masters);
+    expect((await volume.preview.previewRevert(volume.admin, volume.baseline)).outcome).toBe('nothing-to-revert');
+    // The speed test does this before each of its runs.
+    await restoreRemovedMaterials(volume.world.db, removed);
+    expect(defined((await volume.preview.previewRevert(volume.admin, volume.baseline)).masters).materials).toEqual({ changed: 0, added: 0, removed: 100 });
   }, 300_000);
 });
