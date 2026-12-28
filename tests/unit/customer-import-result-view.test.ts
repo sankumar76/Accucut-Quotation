@@ -201,7 +201,10 @@ describe('the result step', () => {
 });
 
 describe("the password dialog's form (AC-3)", () => {
-  const STATE: ConfirmState = { dialog: 'password', passwordError: null, locked: false, failed: false, outOfDate: false };
+  /** What the lockout alert says (DEF-241, AQP-686): the server's sentence, then the one sentence every password dialog adds. Written out, not imported, so a changed sentence fails a test. */
+const LOCKED_LINE = 'Too many wrong passwords. Try again in 15 minutes. Other actions that ask for your password are paused for that time too.';
+
+const STATE: ConfirmState = { dialog: 'password', passwordError: null, locked: false, failed: false, outOfDate: false };
   const TOTALS_SHOWN = { toAdd: 5, toUpdate: 5, toRestore: 2, clearedFields: 4, removedNumbers: 4 };
   // The title and the description are parts of a Dialog and need its root; the panel itself is drawn in a portal, which the server render leaves out, so the form is rendered inside the root alone.
   const form = (state: ConfirmState) =>
@@ -247,18 +250,18 @@ describe("the password dialog's form (AC-3)", () => {
   });
 
   it('a lockout turns the box off, says 15 minutes, has the muted 30-minute line and no Import button', () => {
-    const markup = form({ ...STATE, passwordError: 'Too many wrong passwords. Try again in 15 minutes.', locked: true });
-    expect(markup).toContain('Too many wrong passwords. Try again in 15 minutes.');
+    const markup = form({ ...STATE, passwordError: LOCKED_LINE, locked: true });
+    expect(markup).toContain(LOCKED_LINE);
     expect(markup).toContain('The preview is kept for 30 minutes. If it has run out when you can try again, preview the file again.');
     expect(markup).toMatch(/<input[^>]*type="password"[^>]*disabled=""|<input[^>]*disabled=""[^>]*type="password"/);
     expect(markup).not.toContain('Import 12 customers');
   });
 
   it('the lockout message is the one message that keeps role="alert" (AC-2; ux-spec 0.62 part 3, DL-766): the box is off and cannot take focus, so nothing else would read it', () => {
-    const markup = form({ ...STATE, passwordError: 'Too many wrong passwords. Try again in 15 minutes.', locked: true });
+    const markup = form({ ...STATE, passwordError: LOCKED_LINE, locked: true });
     const alerts = [...markup.matchAll(/<[a-z]+ ([^>]*role="alert"[^>]*)>(.*?)<\/p>/gs)];
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]?.[2]?.replace(/<[^>]+>/g, '')).toBe('Too many wrong passwords. Try again in 15 minutes.');
+    expect(alerts[0]?.[2]?.replace(/<[^>]+>/g, '')).toBe(LOCKED_LINE);
     // The disabled box is still described by it.
     const id = /id="([^"]+)"/.exec(alerts[0]?.[1] ?? '')?.[1] ?? '';
     expect(id).not.toBe('');
@@ -269,7 +272,7 @@ describe("the password dialog's form (AC-3)", () => {
   });
 
   it('the lockout sits in the one field as SCR-28 "pwlocked" draws it: the sentence under the box with the lock icon, the muted 30-minute line in the same field, and no aria-invalid on the disabled box (SQR-584-11)', () => {
-    const markup = form({ ...STATE, passwordError: 'Too many wrong passwords. Try again in 15 minutes.', locked: true });
+    const markup = form({ ...STATE, passwordError: LOCKED_LINE, locked: true });
     // The field is the column that encloses the sentence: it is found by walking back over the divs before the alert, and it must be the form-field column (gap s-2) that also holds the label and the box.
     const alertAt = markup.indexOf('role="alert"');
     let depth = 0;
