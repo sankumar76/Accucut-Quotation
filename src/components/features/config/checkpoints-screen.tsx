@@ -46,6 +46,7 @@ import {
   SAVE_HINT,
   SAVE_LABEL,
   SAVE_PLACEHOLDER,
+  SAVE_UNCONFIRMED_TITLE,
   SAVED_TITLE,
   SAVING_BUTTON,
   SEED_SAVED_BY,
@@ -86,7 +87,7 @@ function CurrentCard({ current }: { readonly current: CurrentVersion | null }) {
           <SkeletonBlock rows={CURRENT_SKELETON_ROWS} label={CURRENT_LOADING_LABEL} />
         ) : (
           <dl className="grid grid-cols-[auto_1fr] gap-x-s-4 gap-y-s-2">
-            <dt className="text-ink-2">Version</dt>
+            <dt className="text-ink-2">Configuration version</dt>
             <dd className="font-semibold text-ink">{current.number}</dd>
             <dt className="text-ink-2">Saved</dt>
             <dd>
@@ -196,7 +197,7 @@ function Notices({ save, revert, removal }: { readonly save: SaveCheckpoint; rea
   return (
     <>
       {save.notice === null ? null : (
-        <Notice tone={save.notice.tone} {...(save.notice.tone === 'success' ? { title: SAVED_TITLE } : {})}>
+        <Notice tone={save.notice.tone} title={save.notice.tone === 'success' ? SAVED_TITLE : SAVE_UNCONFIRMED_TITLE}>
           {save.notice.text}
         </Notice>
       )}

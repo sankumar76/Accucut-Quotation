@@ -13,8 +13,8 @@ import { test } from './support/test';
  *
  * What is checked: the way in from the Checkpoints screen; the list (newest deleted first, Manual and Automatic, "Matches the current state", a Restore button named for the checkpoint, the table in its own named
  * focusable region from 768 px and cards below it, no sideways scroll, axe 0); Empty; Error with "Try again"; the Restore dialog (what a restore does, a labelled password with a hint, the safe button holding focus, Restore
- * disabled until a password is typed); a wrong password (announced under the field, emptied, focus on it); the right one (the row gone, the notice with focus and the link to the list); Busy; Locked; and the Lead, who is
- * refused (403) on the page and on both routes.
+ * disabled until a password is typed); a wrong password (announced under the field, emptied, focus on it); the right one (the row gone, the notice with focus and the link to the list); Busy; Locked; a checkpoint that is
+ * gone (404: the dialog closes and the page warns, with focus); a lost answer (the dialog stays and says it is not known); and the Lead, who is refused (403) on the page and on both routes.
  *
  * **The reads and the writes are answered by the test, never stored**: the three projects share one database, a real restore would change a checkpoint every other spec sees, and wrong passwords would count against the
  * one Admin's step-up for every other spec. The real list, the restore, the order of the refusals, the audit entry, the throttle and the races are `tests/integration/config/checkpoints-restore.test.ts` and
@@ -42,6 +42,7 @@ const WRONG_PASSWORD = problem(422, 'STEP_UP_FAILED', 'That password is not corr
 // The server's own sentence (the step-up service's constant), so the locked dialog is checked against the words the portal really sends.
 const LOCKED = problem(429, 'STEP_UP_LOCKED', STEP_UP_LOCKED_MESSAGE);
 const BUSY = problem(409, 'CHECKPOINT_BUSY', 'This checkpoint is in use by another change. Try again.');
+const NOT_FOUND = problem(404, 'CHECKPOINT_NOT_FOUND', 'That checkpoint is not in Deleted checkpoints.');
 const RESTORED: Answer = { status: 200, body: { checkpoint: RESTORED_ROW } };
 
 const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answer) =>
@@ -68,15 +69,15 @@ const LIST: Answer = { status: 200, body: { checkpoints: ROWS } };
 const AFTER_RESTORE: Answer = { status: 200, body: { checkpoints: ROWS.slice(1) } };
 
 /**
- * Answers the restore (`POST /config/checkpoints/deleted/{id}/restore`) in turn, the last answer repeating. Returns the path and body of each request. `whenRestored` runs as a restore that succeeded is answered (the list
- * then changes: see `answerList`), never before the press.
+ * Answers the restore (`POST /config/checkpoints/deleted/{id}/restore`) in turn, the last answer repeating. Returns the path and body of each request. `whenGone` runs as an answer that takes the row out of the list is
+ * sent, a restore that succeeded or a 404 (the list then changes: see `answerList`), never before the press.
  */
-async function answerRestore(page: Page, answers: ReadonlyArray<Answer>, whenRestored?: () => void): Promise<{ readonly sent: Array<{ readonly path: string; readonly body: unknown }> }> {
+async function answerRestore(page: Page, answers: ReadonlyArray<Answer>, whenGone?: () => void): Promise<{ readonly sent: Array<{ readonly path: string; readonly body: unknown }> }> {
   const sent: Array<{ path: string; body: unknown }> = [];
   await page.route('**/api/v1/config/checkpoints/deleted/*/restore', (route) => {
     sent.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
     const answer = answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} };
-    if (answer.status < 300) whenRestored?.();
+    if (answer.status < 300 || answer.status === 404) whenGone?.();
     return fulfil(route, answer);
   });
   return { sent };
@@ -266,6 +267,42 @@ test.describe('the Admin', () => {
     await expect(dialog.getByLabel('Your password')).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Restore checkpoint', exact: true })).toBeDisabled();
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('the Admin, when the restore cannot finish', () => {
+  test.use({ storageState: ADMIN_STATE });
+
+  test('a checkpoint that is no longer in Deleted checkpoints (404) closes the dialog with a warning above the list, which is read again and takes focus', async ({ page }) => {
+    const { reads } = await answerList(page, [LIST]);
+    await answerRestore(page, [NOT_FOUND], () => {
+      reads.after = AFTER_RESTORE;
+    });
+    await openDeleted(page);
+    const dialog = await openRestore(page, 'Before price review');
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Restore checkpoint', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const notice = page.getByRole('alert').filter({ hasText: 'Checkpoint "Before price review" is no longer in Deleted checkpoints.' });
+    await expect(notice).toContainText('It may already have been restored, or removed, in another window. The list is up to date.');
+    await expect(notice).toBeFocused();
+    await expect(restoreButton(page, 'Before price review')).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(2);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('a lost answer says in the dialog that it is not known whether the checkpoint was restored, and where to look', async ({ page }) => {
+    await answerList(page, [LIST]);
+    await page.route('**/api/v1/config/checkpoints/deleted/*/restore', (route) => route.abort('failed'));
+    await openDeleted(page);
+    const dialog = await openRestore(page, 'Before price review');
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Restore checkpoint', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('The portal did not answer.');
+    await expect(dialog.getByRole('alert')).toContainText('It is not known whether the checkpoint was restored. Look at Deleted checkpoints and the list before you try again.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await expect(dialog.getByText('Nothing was changed')).toHaveCount(0);
   });
 });
 

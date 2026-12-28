@@ -1,9 +1,9 @@
 import { CheckpointsScreen } from '@/components/features/config/checkpoints-screen';
-import { CHECKPOINTS_META_DESCRIPTION, CHECKPOINTS_TITLE } from '@/components/features/config/checkpoints-texts';
+import { CHECKPOINTS_META_DESCRIPTION, CHECKPOINTS_META_TITLE } from '@/components/features/config/checkpoints-texts';
 import { authorizePage } from '@/server/http/page-access';
 import { pageMetadata } from '@/lib/page-metadata';
 
-export const metadata = pageMetadata(CHECKPOINTS_TITLE, CHECKPOINTS_META_DESCRIPTION);
+export const metadata = pageMetadata(CHECKPOINTS_META_TITLE, CHECKPOINTS_META_DESCRIPTION);
 
 /**
  * SCR-21 "Checkpoints and versions" (STORY-08.06 AC-3, AC-9, AC-10): the Admin saves a named checkpoint of the configuration, lists them and reverts to one with their password. The page checks the role first, with its

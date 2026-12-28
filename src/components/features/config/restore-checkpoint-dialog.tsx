@@ -17,13 +17,14 @@ import {
   BUSY_TITLE,
   CLOSE_LABEL,
   KEEP_LABEL,
+  NO_ANSWER_TITLE,
   PASSWORD_HINT,
   PASSWORD_LABEL,
   RESTORE_EFFECTS,
   RESTORE_EFFECTS_LABEL,
   RESTORE_LABEL,
   RESTORE_LEAD,
-  RESTORE_UNCONFIRMED,
+  RESTORE_NO_ANSWER_LINE,
   RESTORING_LABEL,
   RESTORING_STATUS,
   restoreTitle,
@@ -45,6 +46,7 @@ export interface RestoreCheckpointDialogProps {
   /** The checkpoint the dialog is about. It stays set after the dialog closes, so the text does not change while the panel fades out. */
   readonly target: RestoreTarget;
   readonly onRestored: (result: RestoredCheckpoint) => void;
+  readonly onGone: () => void;
   readonly onStale: () => void;
   readonly onCloseAutoFocus: (event: Event) => void;
 }
@@ -63,7 +65,7 @@ export function RestorePanel({ target, state, keepRef }: { readonly target: Rest
   const confirming = phase.kind === 'confirm' || phase.kind === 'busy' || phase.kind === 'saving' || phase.kind === 'locked';
   const pending = phase.kind === 'saving';
   const locked = phase.kind === 'locked' ? phase.message : null;
-  const stopped = phase.kind === 'stopped' ? phase.message : phase.kind === 'unconfirmed' ? RESTORE_UNCONFIRMED : null;
+  const stopped = phase.kind === 'stopped' ? phase.message : null;
 
   // A refused password takes focus back to the field, empty, ready to be typed again; a block takes it to the alert, which says why.
   useEffect(() => {
@@ -101,6 +103,11 @@ export function RestorePanel({ target, state, keepRef }: { readonly target: Rest
           <Notice tone="danger">{locked}</Notice>
         </div>
       )}
+      {phase.kind === 'unconfirmed' ? (
+        <Notice tone="danger" title={NO_ANSWER_TITLE}>
+          {RESTORE_NO_ANSWER_LINE}
+        </Notice>
+      ) : null}
       {stopped === null ? null : <Notice tone="danger">{stopped}</Notice>}
       {confirming ? (
         <FormField id={PASSWORD_FIELD_ID} label={PASSWORD_LABEL} hint={PASSWORD_HINT} {...(passwordError === null ? {} : { error: passwordError })}>
@@ -131,8 +138,8 @@ export function RestorePanel({ target, state, keepRef }: { readonly target: Rest
 }
 
 /** The state mounts when the dialog opens and goes when it closes, so every opening starts with an empty password and the confirm state. */
-function RestoreHost({ target, onRestored, onStale, inFlightRef, keepRef }: Pick<RestoreCheckpointDialogProps, 'target' | 'onRestored' | 'onStale'> & { readonly inFlightRef: RefObject<boolean>; readonly keepRef: RefObject<HTMLButtonElement | null> }) {
-  const state = useRestore({ target, onRestored, onStale, inFlightRef });
+function RestoreHost({ target, onRestored, onGone, onStale, inFlightRef, keepRef }: Pick<RestoreCheckpointDialogProps, 'target' | 'onRestored' | 'onGone' | 'onStale'> & { readonly inFlightRef: RefObject<boolean>; readonly keepRef: RefObject<HTMLButtonElement | null> }) {
+  const state = useRestore({ target, onRestored, onGone, onStale, inFlightRef });
   return <RestorePanel target={target} state={state} keepRef={keepRef} />;
 }
 
@@ -150,7 +157,7 @@ export function RestoreCheckpointDialog(props: RestoreCheckpointDialogProps) {
         }}
         onCloseAutoFocus={props.onCloseAutoFocus}
       >
-        <RestoreHost target={props.target} onRestored={props.onRestored} onStale={props.onStale} inFlightRef={inFlightRef} keepRef={keepRef} />
+        <RestoreHost target={props.target} onRestored={props.onRestored} onGone={props.onGone} onStale={props.onStale} inFlightRef={inFlightRef} keepRef={keepRef} />
       </DialogContent>
     </Dialog>
   );

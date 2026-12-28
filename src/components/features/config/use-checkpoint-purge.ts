@@ -11,12 +11,12 @@ import type { PurgeCheckpointDialogProps } from './purge-checkpoint-dialog';
 import type { PurgeTarget } from './use-purge';
 
 /**
- * What Deleted checkpoints holds around the Delete permanently dialog (CR-03, AQP-679), apart from how it looks: which checkpoint's dialog is open, the notice after a delete, and where focus goes when the dialog
+ * What Deleted checkpoints holds around the Delete permanently dialog (CR-03, AQP-679), apart from how it looks: which checkpoint's dialog is open, the notice after it closed by itself, and where focus goes when it
  * closes. It is `use-checkpoint-restore.ts` for the other verb. The dialog's own code is **not** in the first load of the page (NFR-009, ADR-016): a bare `import()` on the first press of a Delete permanently button,
  * through the shared first-open loader (`useDialogOpener`, architecture section 10); the type of its props is imported as a type only.
  *
- * **Focus.** The button that was pressed gets focus back when the dialog closes without a delete. After a delete the row is gone from this list, so focus moves to the notice (`role="status"`, `tabindex="-1"`), which
- * the screen places and focuses once the list is read again.
+ * **Focus.** The button that was pressed gets focus back when the dialog closes without a delete. After a delete, or when the checkpoint is found gone (404, AQP-690), the row is gone from this list, so focus moves to
+ * the notice (`tabindex="-1"`), which the screen places and focuses.
  */
 
 const loadDialog = () => import('./purge-checkpoint-dialog').then((module) => module.PurgeCheckpointDialog);
@@ -28,6 +28,12 @@ function remember(ref: { current: Opener | null }, value: Opener | null): void {
 
 const LOADER_ID = 'deleted-checkpoints-purge-dialog';
 const PURGE_ACTION = 'purge';
+
+/** What the page says after the dialog closed by itself: the permanent delete worked, or the checkpoint was not in Deleted checkpoints any more. Its name is the dialog's, kept after the dialog closes. */
+export interface PurgeNotice {
+  readonly kind: 'purged' | 'gone';
+  readonly name: string;
+}
 
 export interface CheckpointPurgeInputs {
   /** Reads the list again, so what is on screen is the server's. */
@@ -41,8 +47,7 @@ export interface CheckpointPurgeInputs {
 export function useCheckpointPurge({ readAgain, listFailed, otherPending }: CheckpointPurgeInputs) {
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<PurgeTarget | null>(null);
-  /** The name of the checkpoint that was deleted permanently, for the notice above the list. */
-  const [purged, setPurged] = useState<string | null>(null);
+  const [purged, setPurged] = useState<PurgeNotice | null>(null);
   const returnToRef = useRef<Opener | null>(null);
   const { loader, pressed, opener, press } = useDialogOpener<PurgeCheckpointDialogProps>({ id: LOADER_ID, load: loadDialog });
 
@@ -59,12 +64,12 @@ export function useCheckpointPurge({ readAgain, listFailed, otherPending }: Chec
     setPurged(null);
   }
 
-  /** The delete worked: close, say so above the list, read the list again. The row is gone, so focus does not return to its button; the screen moves it to the notice. */
-  function onPurged(): void {
+  /** The row is gone (deleted by this dialog, or found already gone): close, say so above the list, read the list again. Focus does not return to the row's button; the screen moves it to the notice. */
+  function leave(kind: PurgeNotice['kind']): void {
     remember(returnToRef, null);
     remember(opener, null);
     setOpen(false);
-    setPurged(target?.name ?? null);
+    setPurged(target === null ? null : { kind, name: target.name });
     void readAgain();
   }
 
@@ -75,7 +80,7 @@ export function useCheckpointPurge({ readAgain, listFailed, otherPending }: Chec
   }
 
   function onCloseAutoFocus(event: Event): void {
-    // Radix has no trigger to return focus to, so it is placed here. After a delete the notice takes it (the screen), so nothing is placed.
+    // Radix has no trigger to return focus to, so it is placed here. When the row is gone the notice takes it (the screen), so nothing is placed.
     event.preventDefault();
     if (returnToRef.current === null) return;
     focusOpener(returnToRef.current, listFailed);
@@ -90,7 +95,8 @@ export function useCheckpointPurge({ readAgain, listFailed, otherPending }: Chec
     loader,
     pressedRowId: loader.pending && pressed?.action === PURGE_ACTION ? pressed.itemId : null,
     onPurge,
-    onPurged,
+    onPurged: () => leave('purged'),
+    onGone: () => leave('gone'),
     onStale,
     onCloseAutoFocus,
   };

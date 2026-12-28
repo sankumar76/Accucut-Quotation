@@ -105,14 +105,15 @@ describe('AC-C38-2: what the Restore dialog shows after each answer', () => {
     });
   });
 
-  it('a busy checkpoint keeps the dialog open to try again; a checkpoint that is gone is stale; a lost answer is stale and unconfirmed', () => {
+  it('a busy checkpoint keeps the dialog open to try again; a checkpoint that is gone (404) is the screen\'s to tell; a lost answer is stale and unconfirmed', () => {
     expect(phaseAfterRestore(refused(409, CHECKPOINT_BUSY_CODE, 'This checkpoint is in use by another change. Try again.'))).toEqual({ phase: { kind: 'busy' }, passwordError: null, stale: false });
-    expect(phaseAfterRestore(refused(404, CHECKPOINT_NOT_FOUND_CODE, 'That checkpoint is not in Deleted checkpoints.'))).toEqual({
-      phase: { kind: 'stopped', message: 'That checkpoint is not in Deleted checkpoints.' },
-      passwordError: null,
-      stale: true,
-    });
+    expect(phaseAfterRestore(refused(404, CHECKPOINT_NOT_FOUND_CODE, 'That checkpoint is not in Deleted checkpoints.'))).toEqual({ gone: true });
+    expect(phaseAfterRestore(refused(404, 'ANOTHER_CODE', 'Not found.'))).toEqual({ gone: true });
     expect(phaseAfterRestore({ status: 'failed' })).toEqual({ phase: { kind: 'unconfirmed' }, passwordError: null, stale: true });
+  });
+
+  it('any other refusal stays in the dialog with the server\'s sentence, and the list is not out of date', () => {
+    expect(phaseAfterRestore(refused(409, 'ANOTHER_CODE', 'The checkpoint cannot be restored.'))).toEqual({ phase: { kind: 'stopped', message: 'The checkpoint cannot be restored.' }, passwordError: null, stale: false });
   });
 });
 
@@ -242,8 +243,20 @@ describe('AC-C38-2: the Restore dialog (mock-up states restore, restorepwerr, re
   });
 
   it('a refusal that a repeat cannot cure is shown with the server\'s sentence, with no password field and a Close button', () => {
-    const html = panel({ kind: 'stopped', message: 'That checkpoint is not in Deleted checkpoints.' });
-    expect(html).toContain('That checkpoint is not in Deleted checkpoints.');
+    const html = panel({ kind: 'stopped', message: 'The checkpoint cannot be restored.' });
+    expect(html).toContain('The checkpoint cannot be restored.');
+    expect(html).not.toContain('name="password"');
+    expect(html).toContain('Close');
+  });
+});
+
+describe('STD-02 of the CR-03 review: a Restore with no answer (ux-spec SCR-21 item 7)', () => {
+  it('says in an alert that the portal did not answer, that it is not known whether the checkpoint was restored, and where to look', () => {
+    const html = panel({ kind: 'unconfirmed' });
+    expect(html).toContain('role="alert"');
+    // A title and a body: the two are separate elements, so each is looked for by itself.
+    expect(html).toContain('The portal did not answer.');
+    expect(html).toContain('It is not known whether the checkpoint was restored. Look at Deleted checkpoints and the list before you try again.');
     expect(html).not.toContain('name="password"');
     expect(html).toContain('Close');
   });

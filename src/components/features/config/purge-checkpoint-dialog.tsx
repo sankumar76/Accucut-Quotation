@@ -14,6 +14,7 @@ import {
   BUSY_LINE,
   BUSY_TITLE,
   CLOSE_LABEL,
+  NO_ANSWER_TITLE,
   PASSWORD_HINT,
   PASSWORD_LABEL,
 } from './deleted-checkpoints-texts';
@@ -24,7 +25,7 @@ import {
   PURGE_LABEL,
   PURGE_LEAD,
   PURGE_MATCHES_NOTICE,
-  PURGE_UNCONFIRMED,
+  PURGE_NO_ANSWER_LINE,
   PURGING_LABEL,
   PURGING_STATUS,
   purgeTitle,
@@ -48,6 +49,7 @@ export interface PurgeCheckpointDialogProps {
   /** The checkpoint the dialog is about. It stays set after the dialog closes, so the text does not change while the panel fades out. */
   readonly target: PurgeTarget;
   readonly onPurged: () => void;
+  readonly onGone: () => void;
   readonly onStale: () => void;
   readonly onCloseAutoFocus: (event: Event) => void;
 }
@@ -66,7 +68,7 @@ export function PurgePanel({ target, state }: { readonly target: PurgeTarget; re
   const confirming = phase.kind === 'confirm' || phase.kind === 'busy' || phase.kind === 'saving' || phase.kind === 'locked';
   const pending = phase.kind === 'saving';
   const locked = phase.kind === 'locked' ? phase.message : null;
-  const stopped = phase.kind === 'stopped' ? phase.message : phase.kind === 'unconfirmed' ? PURGE_UNCONFIRMED : null;
+  const stopped = phase.kind === 'stopped' ? phase.message : null;
 
   // A refused password takes focus back to the field, empty, ready to be typed again; a block takes it to the alert, which says why.
   useEffect(() => {
@@ -106,6 +108,11 @@ export function PurgePanel({ target, state }: { readonly target: PurgeTarget; re
           <Notice tone="danger">{locked}</Notice>
         </div>
       )}
+      {phase.kind === 'unconfirmed' ? (
+        <Notice tone="danger" title={NO_ANSWER_TITLE}>
+          {PURGE_NO_ANSWER_LINE}
+        </Notice>
+      ) : null}
       {stopped === null ? null : <Notice tone="danger">{stopped}</Notice>}
       {confirming ? (
         <FormField id={PASSWORD_FIELD_ID} label={PASSWORD_LABEL} hint={PASSWORD_HINT} {...(passwordError === null ? {} : { error: passwordError })}>
@@ -134,8 +141,8 @@ export function PurgePanel({ target, state }: { readonly target: PurgeTarget; re
 }
 
 /** The state mounts when the dialog opens and goes when it closes, so every opening starts with an empty password and the confirm state. */
-function PurgeHost({ target, onPurged, onStale, inFlightRef }: Pick<PurgeCheckpointDialogProps, 'target' | 'onPurged' | 'onStale'> & { readonly inFlightRef: RefObject<boolean> }) {
-  const state = usePurge({ target, onPurged, onStale, inFlightRef });
+function PurgeHost({ target, onPurged, onGone, onStale, inFlightRef }: Pick<PurgeCheckpointDialogProps, 'target' | 'onPurged' | 'onGone' | 'onStale'> & { readonly inFlightRef: RefObject<boolean> }) {
+  const state = usePurge({ target, onPurged, onGone, onStale, inFlightRef });
   return <PurgePanel target={target} state={state} />;
 }
 
@@ -145,7 +152,7 @@ export function PurgeCheckpointDialog(props: PurgeCheckpointDialogProps) {
     // Escape and the way out do nothing while the delete is under way (it cannot be recalled).
     <AlertDialog open={props.open} onOpenChange={(next) => (next || !inFlightRef.current ? props.onOpenChange(next) : undefined)}>
       <AlertDialogContent onCloseAutoFocus={props.onCloseAutoFocus}>
-        <PurgeHost target={props.target} onPurged={props.onPurged} onStale={props.onStale} inFlightRef={inFlightRef} />
+        <PurgeHost target={props.target} onPurged={props.onPurged} onGone={props.onGone} onStale={props.onStale} inFlightRef={inFlightRef} />
       </AlertDialogContent>
     </AlertDialog>
   );
