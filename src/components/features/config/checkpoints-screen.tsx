@@ -225,7 +225,7 @@ function Notices({ save, revert, removal }: { readonly save: SaveCheckpoint; rea
 function RevertDialogHost({ revert }: { readonly revert: CheckpointsRevert }) {
   const Dialog = revert.loader.Overlay;
   if (Dialog === null || revert.target === null) return null;
-  return <Dialog open={revert.open} onOpenChange={revert.setOpen} target={revert.target} onReverted={revert.onReverted} onStale={revert.onStale} onCloseAutoFocus={revert.onCloseAutoFocus} />;
+  return <Dialog open={revert.open} onOpenChange={revert.setOpen} target={revert.target} onReverted={revert.onReverted} onStale={revert.onStale} onGone={revert.onGone} onCloseAutoFocus={revert.onCloseAutoFocus} />;
 }
 
 /** The delete dialog, once its code is here (not in the first load, NFR-009). The checkpoint it is about stays set after it closes, so its text does not change while the panel fades out. */

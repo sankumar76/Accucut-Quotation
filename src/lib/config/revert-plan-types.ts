@@ -87,7 +87,7 @@ export interface RevertEstimateCounts {
   readonly lockedBlocked: number;
 }
 
-/** The base the Admin consents to, and the revert sends back: today's configuration number, and the SHA-256 of today's canonical master snapshot (an opaque identity, never shown or logged; `null` for a configuration only target). */
+/** The base the Admin consents to, and the revert sends back: today's configuration number, and the identity of today's master data (`hashRevertBase`: an opaque SHA-256, never shown or logged; `null` for a configuration only target). */
 export interface RevertBase {
   readonly version: number;
   readonly masterState: string | null;

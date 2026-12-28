@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
-import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { hashMasterSnapshot, hashRevertBase } from '@/lib/config/master-snapshot-hash';
 import type { MasterSnapshot } from '@/lib/config/master-snapshot';
 import type { AutomaticCheckpointNamer } from '@/lib/config/revert-plan-types';
 import { UNLOCK_MATERIAL_DELETED_MESSAGE } from '@/lib/estimate/unlock-words';
@@ -12,6 +12,7 @@ import { stepUpThrottleKey } from '@/server/auth/throttle-key';
 import { createConfigCheckpointRepository, type ConfigCheckpointRepository } from '@/server/repositories/config-checkpoint-repository';
 import { createConfigRepository } from '@/server/repositories/config-repository';
 import type { TransactionRunner } from '@/server/repositories/transaction';
+import { createMasterRevertRepository } from '@/server/repositories/master-revert-repository';
 import { createMasterSnapshotRepository } from '@/server/repositories/master-snapshot-repository';
 import type { AuditService } from '@/server/services/audit-service';
 import { createConfigCheckpointService, type ConfigCheckpointService } from '@/server/services/config-checkpoint-service';
@@ -56,7 +57,8 @@ const db = () => world.db;
 const configurations = () => createConfigRepository(db().prisma);
 const builder = () => createMasterSnapshotRepository(db().prisma);
 const readMasters = (): Promise<MasterSnapshot> => builder().readMasterSnapshot();
-const masterStateNow = async (): Promise<string> => hashMasterSnapshot(await readMasters());
+/** The base the preview would give for today's masters, by the product's own function: the snapshot's hash, plus any customer with no rate row. */
+const masterStateNow = async (): Promise<string> => hashRevertBase(await readMasters(), await createMasterRevertRepository(db().prisma).listCustomerIds());
 
 function stepUp() {
   const real = createStepUpService({ users: db().users, throttles: db().throttles, hasher: createTestHasher(), clock: systemClock, keySecret: KEY_SECRET });
@@ -232,7 +234,7 @@ describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in on
   });
 
   it('brings the masters back to the baseline exactly: the hash is the baseline\'s, the material added after is soft-deleted in the table and no longer in the snapshot (ADR-022 Addendum 4: live materials only)', async () => {
-    expect(await masterStateNow()).toBe(hashMasterSnapshot(state.baselineMasters));
+    expect(hashMasterSnapshot(await readMasters())).toBe(hashMasterSnapshot(state.baselineMasters));
     const { rows } = await db().owner.query<{ deleted: boolean }>('SELECT deleted_at IS NOT NULL AS deleted FROM materials WHERE id = $1::uuid', [state.lateEstimate.materialId]);
     expect(rows).toEqual([{ deleted: true }]);
     expect(await versionSnapshot(3)).toEqual(await versionSnapshot(1));
@@ -280,7 +282,7 @@ describe('AC-C33a-2 to AC-C33a-8: the revert of configuration and masters, in on
     const undo = await checkpoints.revertToCheckpoint(admin, state.undoCheckpointId, { password: RIGHT, baseVersion: 3, baseMasterState: await masterStateNow() });
     expect(undo).toMatchObject({ scope: 'configuration-and-masters', configuration: { copiedFrom: 2, version: 4 } });
     expect(undo.undoCheckpointId).not.toBe(state.undoCheckpointId);
-    expect(await masterStateNow()).toBe(hashMasterSnapshot(stateBefore));
+    expect(hashMasterSnapshot(await readMasters())).toBe(hashMasterSnapshot(stateBefore));
     expect(await versionSnapshot(4)).toEqual(await versionSnapshot(2));
     // The material the revert soft-deleted is back, (the configuration of version 2 has an input a new estimate must fill in, so no new calculation is made here).
     expect((await db().owner.query('SELECT 1 FROM materials WHERE id = $1::uuid AND deleted_at IS NULL', [state.lateEstimate.materialId])).rowCount).toBe(1);
@@ -337,7 +339,7 @@ describe('AC-C33a-7: the whole is one transaction, and two writers leave one win
     expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
     expect(defined(outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected')).reason).toMatchObject({ httpStatus: 409, code: 'REVERT_BASE_CHANGED' });
     expect(await countOf('config_checkpoints')).toBe(automatic + 1);
-    expect(await masterStateNow()).toBe(hashMasterSnapshot(await snapshotOf(target)));
+    expect(hashMasterSnapshot(await readMasters())).toBe(hashMasterSnapshot(await snapshotOf(target)));
   });
 
   it('a master edit that commits while the revert waits for the table locks wins: the revert sees the new state under the locks and is 409 REVERT_BASE_CHANGED, with nothing stored', async () => {

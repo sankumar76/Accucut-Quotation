@@ -1,21 +1,9 @@
 'use client';
 
-import { useRef, useState, type ChangeEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
 
 import { cn } from '@/lib/cn';
-import {
-  ariaOfSegment,
-  clearSegment,
-  formatTime24,
-  insertedCharOf,
-  parseTime24,
-  settleSegments,
-  stepSegment,
-  typeDigit,
-  typePeriodLetter,
-  type Segment,
-  type TimeSegments,
-} from '@/lib/time-field';
+import { ariaOfSegment, createTimeInput, formatTime24, parseTime24, type Segment, type TimeInputResult, type TimeSegments } from '@/lib/time-field';
 
 import { EMPTY_SEGMENT, HOURS_NAME, MINUTES_NAME, PERIOD_NAME, SEGMENT_PLACEHOLDER } from './time-field-texts';
 
@@ -29,6 +17,9 @@ import { EMPTY_SEGMENT, HOURS_NAME, MINUTES_NAME, PERIOD_NAME, SEGMENT_PLACEHOLD
  * **Each box is a spinbutton** (`role="spinbutton"` on a text input, so a phone shows its number pad): it has `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and `aria-valuetext`, and a name made of the field's own label
  * and the part ("Deadline time, hours"). The label's `for` lands on the hours box (`id`). The description (`aria-describedby`) and the error (`aria-invalid`) are on every box. A box is 44 px high (`--control-h`), and the
  * focus ring is the page's own `:focus-visible`.
+ *
+ * **Every handler goes through `createTimeInput`** (DEF-238, AQP-665), which holds the latest parts. A box that is completed moves the focus to the next one inside the same event, so the box that loses it runs its
+ * blur handler before the page is drawn again; a handler that read the parts of the last drawing settled a half-typed digit over the one just typed (11:35 became 11:03). The `segments` state is only what is drawn.
  */
 
 export interface TimeFieldProps {
@@ -53,25 +44,23 @@ const SEGMENT_BOX =
   'h-full w-(--control-h) min-w-0 rounded-sm bg-transparent text-center text-body text-ink tabular-nums placeholder:text-ink-3 focus:bg-surface-2 disabled:cursor-not-allowed disabled:text-ink-3';
 
 export function TimeField({ id, name, label, value, onChange, required = false, disabled = false, 'aria-describedby': describedBy, 'aria-invalid': invalid, className }: TimeFieldProps) {
-  const [segments, setSegments] = useState<TimeSegments>(() => parseTime24(value));
+  const [input] = useState(() => createTimeInput(parseTime24(value)));
+  const [segments, setSegments] = useState<TimeSegments>(input.segments);
   const hour = useRef<HTMLInputElement>(null);
   const minute = useRef<HTMLInputElement>(null);
   const period = useRef<HTMLInputElement>(null);
   const boxes: Readonly<Record<Segment, typeof hour>> = { hour, minute, period };
-  /** A first digit typed just now that may be followed by a second (see `typeDigit`): forgotten when the box is left or stepped. */
-  const pending = useRef<Record<'hour' | 'minute', boolean>>({ hour: false, minute: false });
 
   // The form changed the value (a time to start from, a reset): the boxes follow it. A value the boxes made themselves is the same, so this does nothing while typing.
   if (value !== formatTime24(segments)) setSegments(parseTime24(value));
+  // What is drawn is what the input handling holds from here on, and the form's value is not news to the form.
+  useEffect(() => {
+    input.reset(segments);
+  }, [input, segments]);
 
-  function apply(next: TimeSegments): void {
-    setSegments(next);
-    const nextValue = formatTime24(next);
-    if (nextValue !== value) onChange(nextValue);
-  }
-
-  function forget(): void {
-    pending.current = { hour: false, minute: false };
+  function take(result: TimeInputResult): void {
+    setSegments(result.segments);
+    if (result.value !== null) onChange(result.value);
   }
 
   function move(from: Segment, by: 1 | -1): void {
@@ -80,21 +69,8 @@ export function TimeField({ id, name, label, value, onChange, required = false, 
   }
 
   function onType(segment: Segment, event: ChangeEvent<HTMLInputElement>): void {
-    const text = event.target.value;
-    if (text === '') {
-      forget();
-      apply(clearSegment(segment, segments));
-      return;
-    }
-    const typed = insertedCharOf(segments[segment], text);
-    if (segment === 'period') {
-      const next = typePeriodLetter(segments, typed);
-      if (next !== null) apply(next);
-      return;
-    }
-    const result = typeDigit(segment, segments, pending.current[segment], typed);
-    pending.current[segment] = result.pending;
-    apply(result.segments);
+    const result = input.type(segment, event.target.value);
+    take(result);
     if (result.advance) move(segment, 1);
   }
 
@@ -104,14 +80,12 @@ export function TimeField({ id, name, label, value, onChange, required = false, 
       case 'ArrowUp':
       case 'ArrowDown':
         event.preventDefault();
-        forget();
-        apply(stepSegment(segment, segments, event.key === 'ArrowUp' ? 1 : -1));
+        take(input.step(segment, event.key === 'ArrowUp' ? 1 : -1));
         break;
       case 'Backspace':
       case 'Delete':
         event.preventDefault();
-        forget();
-        apply(clearSegment(segment, segments));
+        take(input.clear(segment));
         break;
       case 'ArrowLeft':
       case 'ArrowRight':
@@ -124,14 +98,12 @@ export function TimeField({ id, name, label, value, onChange, required = false, 
   }
 
   function onFocus(event: SyntheticEvent<HTMLInputElement>): void {
-    forget();
+    input.enter();
     event.currentTarget.select();
   }
 
   function onBlur(): void {
-    forget();
-    const settled = settleSegments(segments);
-    if (settled.hour !== segments.hour || settled.minute !== segments.minute) apply(settled);
+    take(input.leave());
   }
 
   function box(segment: Segment) {

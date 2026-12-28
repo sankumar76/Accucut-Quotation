@@ -55,8 +55,11 @@ function masters(overrides: Partial<MasterSnapshot> = {}): MasterSnapshot {
   };
 }
 
+/** The customers that have a rate row today: what the plan's cases mean by "the customers" unless one says otherwise (`customerIds`). */
+const withRows = (snapshot: MasterSnapshot | null): ReadonlyArray<string> => (snapshot === null ? [] : snapshot.customerRates.map((entry) => entry.customerId));
+
 function input(overrides: Partial<PlanMasterRevertInput> = {}): PlanMasterRevertInput {
-  return {
+  const base = {
     current: CONFIG_CURRENT,
     target: CONFIG_SAME,
     currentMasters: masters(),
@@ -66,6 +69,7 @@ function input(overrides: Partial<PlanMasterRevertInput> = {}): PlanMasterRevert
     heldNames: { materials: [], treatments: [] },
     ...overrides,
   };
+  return { ...base, customerIds: overrides.customerIds ?? withRows(base.currentMasters) };
 }
 
 function ready(plan: ReturnType<typeof planMasterRevert>): Extract<ReturnType<typeof planMasterRevert>, { outcome: 'ready' }> {
@@ -126,7 +130,8 @@ describe('AC-C33a-2: what a revert changes in each list, as counts', () => {
       customerRates: [
         { customerId: id(501), rates: { [A.id]: '7.0000', [EXTRA.id]: '3.0000' } },
         { customerId: id(502), rates: { [A.id]: '1.5000', [EXTRA.id]: '3.0000' } },
-        { customerId: id(503), rates: { [A.id]: '4.0000', [EXTRA.id]: '3.0000' } },
+        // A customer holds a cell for every item, as it does in the database (the apply gives a default to any cell a customer lacks, which is counted).
+        { customerId: id(503), rates: { ...Object.fromEntries(without(B.id).map((item) => [item.id, '1.0000'])), [A.id]: '4.0000', [EXTRA.id]: '3.0000' } },
       ],
     });
     const plan = ready(planMasterRevert(input({ currentMasters: current, targetMasters: masters() })));
@@ -305,18 +310,65 @@ describe('customersToDefault (#1203 review QLT-04)', () => {
   it('names every customer today holds a cell for that the target holds none for, and no customer the target holds', () => {
     const today = masters({ customerRates: [{ customerId: cust(1), rates: { [A.id]: '1.0000' } }, { customerId: cust(2), rates: { [B.id]: '2.0000' } }] });
     const target = masters({ customerRates: [{ customerId: cust(1), rates: { [A.id]: '1.0000' } }] });
-    expect(customersToDefault(today, target)).toEqual([cust(2)]);
+    expect(customersToDefault(withRows(today), target)).toEqual([cust(2)]);
   });
 
   it('is the set the plan counts added cells for: a customer whose every cell belongs to a removed item is named', () => {
     const today = masters({ processItems: [B], customerRates: [{ customerId: cust(3), rates: { [B.id]: '2.0000' } }] });
     const target = masters({ processItems: [A], customerRates: [] });
-    expect(customersToDefault(today, target)).toEqual([cust(3)]);
+    expect(customersToDefault(withRows(today), target)).toEqual([cust(3)]);
   });
 
   it('is empty when the target holds every customer, and for a state with no cells', () => {
     const both = masters({ customerRates: [{ customerId: cust(1), rates: { [A.id]: '1.0000' } }] });
-    expect(customersToDefault(both, both)).toEqual([]);
-    expect(customersToDefault(masters({ customerRates: [] }), both)).toEqual([]);
+    expect(customersToDefault(withRows(both), both)).toEqual([]);
+    expect(customersToDefault(withRows(masters({ customerRates: [] })), both)).toEqual([]);
+  });
+
+  it('AQP-685 (QLT-03): names a customer row that has no rate row at all, which no snapshot lists, and not one the target holds', () => {
+    const target = masters({ customerRates: [{ customerId: cust(1), rates: { [A.id]: '1.0000' } }] });
+    expect(customersToDefault([cust(1), cust(4), cust(5)], target)).toEqual([cust(4), cust(5)]);
+  });
+});
+
+describe('AQP-685 (QLT-03 and QLT-02): the plan counts the cells of every customer row, with or without a rate row', () => {
+  const D = id(900);
+  /** Today: no Process Master items and no customer rate, as when a customer is made while the Process Master is empty. */
+  const emptyToday = () => masters({ processItems: [], customerRates: [] });
+
+  it('a customer with no rate row gets one added cell for each restored item, and the count does not understate (AC-C310-3)', () => {
+    const plan = ready(planMasterRevert(input({ currentMasters: emptyToday(), targetMasters: masters({ customerRates: [] }), customerIds: [D] })));
+    expect(plan.masters?.processRates.added).toBe(ITEMS.length);
+    expect(plan.masters?.customerRates).toEqual({ changed: 0, added: ITEMS.length, removed: 0 });
+  });
+
+  it('the same state without that customer in the list counts none: the list is what makes the counts true', () => {
+    const plan = ready(planMasterRevert(input({ currentMasters: emptyToday(), targetMasters: masters({ customerRates: [] }), customerIds: [] })));
+    expect(plan.masters?.customerRates).toEqual({ changed: 0, added: 0, removed: 0 });
+  });
+
+  it('QLT-02: a customer whose every cell belongs to a removed item is counted: its cell removed, and a default added for each restored item', () => {
+    const current = masters({ processItems: [EXTRA], customerRates: [{ customerId: D, rates: { [EXTRA.id]: '3.0000' } }] });
+    const target = masters({ customerRates: [] });
+    const plan = ready(planMasterRevert(input({ currentMasters: current, targetMasters: target, customerIds: [D] })));
+    expect(plan.masters?.customerRates).toEqual({ changed: 0, added: ITEMS.length, removed: 1 });
+  });
+
+  it('a customer the target holds that has no cell today (its row exists) gets the target\'s cells as added', () => {
+    const target = masters({ customerRates: [{ customerId: D, rates: { [A.id]: '1.0000', [B.id]: '2.0000' } }] });
+    const plan = ready(planMasterRevert(input({ currentMasters: masters({ customerRates: [] }), targetMasters: target, customerIds: [D] })));
+    expect(plan.masters?.customerRates).toEqual({ changed: 0, added: 2, removed: 0 });
+  });
+
+  it('a customer row the snapshots hold but the table does not is not counted (the apply joins to the table)', () => {
+    const target = masters({ treatments: [{ id: id(2001), name: 'Invented Treatment Y' }] });
+    const plan = ready(planMasterRevert(input({ currentMasters: masters({ customerRates: [] }), targetMasters: target, customerIds: [] })));
+    expect(plan.masters?.customerRates).toEqual({ changed: 0, added: 0, removed: 0 });
+  });
+
+  it('a customer that lacks a cell for an item that stays gets the default for it, and the count says so (the apply inserts every missing cell)', () => {
+    const current = masters({ customerRates: [{ customerId: D, rates: { [A.id]: '1.0000' } }] });
+    const plan = ready(planMasterRevert(input({ currentMasters: current, targetMasters: masters({ customerRates: [], treatments: [{ id: id(2001), name: 'Invented Treatment Z' }] }), customerIds: [D] })));
+    expect(plan.masters?.customerRates).toEqual({ changed: 0, added: ITEMS.length - 1, removed: 0 });
   });
 });

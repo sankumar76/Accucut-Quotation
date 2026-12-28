@@ -1,10 +1,11 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 import { FirstOpenFailure } from '@/components/shared/first-open-failure';
 import { useFirstOpen } from '@/components/shared/use-first-open';
+import { useRedrawFocus } from '@/components/shared/use-redraw-focus';
 import { Button } from '@/components/ui/button';
 import { EARLY_INTENT_ATTRIBUTE } from '@/lib/ui/early-intent';
 
@@ -40,18 +41,11 @@ export interface RemoveButtonProps {
 export function RemoveButton({ id, label, failedLine, estimateId, approvalId, priceLabel }: RemoveButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [, startRefresh] = useTransition();
+  const [pending, startRefresh] = useTransition();
   const first = useFirstOpen<RemoveDialogProps>({ id, load: loadDialog, onOpen: () => setOpen(true) });
   // Where focus goes when the dialog is gone: the notice of the removed price after a removal, the button otherwise.
-  const focusAfter = useRef<string>(id);
+  const focusAfterRef = useRedrawFocus(id, pending);
 
-  // The button leaves the page with the page being drawn again (a removal), taking the dialog and focus with it: hand focus to the place the person is going to.
-  useEffect(
-    () => () => {
-      if (focusAfter.current !== id) document.getElementById(focusAfter.current)?.focus();
-    },
-    [id],
-  );
 
   const refresh = (): void => startRefresh(() => router.refresh());
   const Dialog = first.Overlay;
@@ -79,19 +73,19 @@ export function RemoveButton({ id, label, failedLine, estimateId, approvalId, pr
           approvalId={approvalId}
           priceLabel={priceLabel}
           onRemoved={() => {
-            focusAfter.current = PRICE_REMOVED_NOTICE_ID;
+            focusAfterRef.current = PRICE_REMOVED_NOTICE_ID;
             setOpen(false);
             refresh();
           }}
           onStale={() => {
             // The page is out of date, or no answer came and the removal may have gone through: it is drawn again, and if it did the button goes and focus goes to the notice. The dialog stays open with its sentence until then.
-            focusAfter.current = PRICE_REMOVED_NOTICE_ID;
+            focusAfterRef.current = PRICE_REMOVED_NOTICE_ID;
             refresh();
           }}
           onCloseAutoFocus={(event) => {
             // Radix has no trigger to return focus to, so it is placed here: where the person is going, or back on the button.
             event.preventDefault();
-            (document.getElementById(focusAfter.current) ?? document.getElementById(id))?.focus();
+            (document.getElementById(focusAfterRef.current) ?? document.getElementById(id))?.focus();
           }}
         />
       )}

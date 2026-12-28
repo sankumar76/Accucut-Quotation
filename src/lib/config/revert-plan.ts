@@ -28,9 +28,10 @@ import type { MasterSnapshot, SnapshotMaterial } from './master-snapshot';
  *
  * **What a revert does to each list** (sizing note section 2; the counts follow from it, by ID):
  *  - Process items: the target's rows are restored with their original IDs (name, unit, default); rows the target does not hold are deleted with their customer rates.
- *  - Customer rates: one rate is one (customer, item) cell. A customer in the target gets the target's value for each item it lists and loses a cell the target does not list for an item that still exists; a customer
- *    the target does not hold (added later) keeps its current values and gets the item's restored default for an item that comes back. A cell of an item that goes is removed. A customer only the target holds is
- *    ignored (it has no rows to restore: a customer is never un-deleted by a revert).
+ *  - Customer rates: one rate is one (customer, item) cell, and the customers are every customer row there is today (`customerIds`, read inside the revert's transaction, AQP-685), not only those that have a rate row. A
+ *    customer in the target gets the target's value for each item it lists and loses a cell the target does not list for an item that still exists; a customer the target does not hold (added later, or made while the
+ *    Process Master was empty and so with no rate row at all) keeps its current values for the items that stay and gets the item's default for **every** item of the target it has no cell for. A cell of an item that
+ *    goes is removed. A customer only the target holds, and no customer row today, is ignored (it has no rows to restore: a customer is never un-deleted by a revert).
  *  - Materials: the target's live rows are restored or undeleted; a live row the target does not hold live is soft-deleted (the runtime role has no DELETE, so a name stays held). A deleted one stays deleted.
  *  - Treatments: the target's rows are restored; rows it does not hold are deleted. System rows are not in either snapshot and are never touched.
  *  - Exchange rates: a target rate overwrites the current one. A currency the target does not hold ("not set" then) is kept: a rate is never unset, because Calculate needs one.
@@ -66,6 +67,11 @@ export interface PlanMasterRevertInput {
   /** Open (Draft or Prepared) estimates that use each material, by material ID. Needed only for the live materials the revert removes; others in the map are ignored. */
   readonly openEstimatesByMaterial: ReadonlyMap<string, number>;
   readonly heldNames: HeldNames;
+  /**
+   * The ID of every customer row today, deleted ones included, read inside the revert's transaction under the master locks (AQP-685, QLT-03). A snapshot names a customer only if it has a rate row, so a customer made while the
+   * Process Master was empty is in neither snapshot; this list is how the plan, the writes and the history all see it. Used for a target with master data only; `[]` for a configuration only target.
+   */
+  readonly customerIds: ReadonlyArray<string>;
 }
 
 /** The IDs of the live materials a revert to `target` would soft-delete: the ones to look up for refusal (a). Pure; the caller asks the database which of them an open estimate uses. */
@@ -87,12 +93,13 @@ function planConfigurationOnly(input: PlanMasterRevertInput, configurationEqual:
 }
 
 /**
- * The customers the apply gives the restored default to (QLT-04 of the review of PR 1203): those today holds a cell for that the target does not hold at all, i.e. a customer added after the checkpoint. The same set `planCustomerRates`
- * counts `added` for, taken from today's state before any write, so the writes cannot disagree with the counts (a customer whose every cell belonged to a removed item has no row left to find once the apply has removed it).
+ * The customers the apply gives the restored default to (QLT-04 of the review of PR 1203; QLT-03 of the review of PR 1216, AQP-685): **every customer row today that the target does not hold**, i.e. one added after the checkpoint, or
+ * one made while the Process Master was empty, which has no rate row and so is in no snapshot. `customerIds` is read from the `customers` table inside the revert's transaction, before any write, so the writes cannot disagree with
+ * the counts (a customer whose every cell belonged to a removed item has no row left to find once the apply has removed it, and one with no cell never had a row to find).
  */
-export function customersToDefault(current: MasterSnapshot, target: MasterSnapshot): ReadonlyArray<string> {
+export function customersToDefault(customerIds: ReadonlyArray<string>, target: MasterSnapshot): ReadonlyArray<string> {
   const held = new Set(target.customerRates.map((entry) => entry.customerId));
-  return current.customerRates.map((entry) => entry.customerId).filter((customerId) => !held.has(customerId));
+  return customerIds.filter((customerId) => !held.has(customerId));
 }
 
 /** The target's own formulas read a rate the target's own Process Master does not hold: a corrupt checkpoint, not something the Admin can act on (rule vii). Carries field letters only. */
@@ -195,9 +202,9 @@ interface CustomerRatePlan {
   readonly changedKeys: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
-function planCustomerRates(current: MasterSnapshot, target: MasterSnapshot): CustomerRatePlan {
-  const nowItems = new Set(current.processItems.map((item) => item.id));
+function planCustomerRates(current: MasterSnapshot, target: MasterSnapshot, customerIds: ReadonlyArray<string>): CustomerRatePlan {
   const thenItems = byId(target.processItems);
+  const nowCustomers = new Map(current.customerRates.map((entry) => [entry.customerId, entry.rates]));
   const targetCustomers = new Map(target.customerRates.map((entry) => [entry.customerId, entry.rates]));
   let changed = 0;
   let added = 0;
@@ -209,7 +216,9 @@ function planCustomerRates(current: MasterSnapshot, target: MasterSnapshot): Cus
     changedKeys.set(customerId, set);
   };
 
-  for (const { customerId, rates } of current.customerRates) {
+  // Every customer row, not only those that have a cell today: one with no cell has nothing to remove or change, and gets its cells as added (a customer made while the Process Master was empty).
+  for (const customerId of customerIds) {
+    const rates = nowCustomers.get(customerId) ?? {};
     const wanted = targetCustomers.get(customerId);
     for (const itemId of Object.keys(rates)) {
       if (!thenItems.has(itemId)) {
@@ -231,8 +240,8 @@ function planCustomerRates(current: MasterSnapshot, target: MasterSnapshot): Cus
         }
       }
     } else {
-      // A customer added after the checkpoint keeps its values and gets the restored default for an item that comes back.
-      for (const itemId of thenItems.keys()) if (!nowItems.has(itemId) && !Object.hasOwn(rates, itemId)) added += 1;
+      // A customer the target does not hold keeps its values for the items that stay and gets the item's default for every item of the target it has no cell for (the apply's insert, which does not look at why a cell is missing).
+      for (const itemId of thenItems.keys()) if (!Object.hasOwn(rates, itemId)) added += 1;
     }
   }
   return { counts: { changed, added, removed }, changedKeys };
@@ -308,7 +317,7 @@ export function planMasterRevert(input: PlanMasterRevertInput): MasterRevertPlan
   if (currentMasters === null || targetMasters === null) return planConfigurationOnly(input, configurationEqual, configuration);
 
   const materials = planMaterials(currentMasters.materials, targetMasters.materials);
-  const customerRates = planCustomerRates(currentMasters, targetMasters);
+  const customerRates = planCustomerRates(currentMasters, targetMasters, input.customerIds);
   const exchangeRates = planExchangeRates(currentMasters, targetMasters);
   const masters: RevertMasterCounts = {
     processRates: diffById(currentMasters.processItems, targetMasters.processItems, (a, b) => a.name === b.name && a.unit === b.unit && a.defaultValue === b.defaultValue),
