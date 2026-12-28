@@ -1,6 +1,6 @@
 # G8 candidate: regression checklist and DL session sheet
 
-Prepared by qa-engineer, 2026-12-28. The candidate was named the same day and the screen words and test names were checked against it. **C0 to C6 have results (2026-12-28). C7, C8 and Part 2 are open and wait for the DL.**
+Prepared by qa-engineer, 2026-12-28. The candidate was named the same day and the screen words and test names were checked against it. **C0 to C6 and C8 have results (2026-12-28); steps 0 and 1 of Part 2 are done. C7 and steps 2 to 63 are open and wait for the DL.**
 
 **Candidate:** `c6b8a60c` (full SHA `c6b8a60c2c0eb76dde256859dc29f895fa3a98bc`): `master` after #1238 (AQP-689), #1239 (AQP-693), #1241 and #1242 (AQP-690).
 
@@ -155,6 +155,13 @@ The page's meta description on `c6b8a60c` equals the one in the mock-up `SCR-21.
 | Migration pre-flight | DL step 1: the pre-deploy log line `migrate-preflight: no other session holds a table lock; the migrations may start.` | present |
 | SHA written | full SHA in both QA reports, the release notes and both sheet placeholders | done |
 
+**Result: CONFIRMED, the hosted preview runs `c6b8a60c`** (the DL's sync report, relayed by the coordinator on 2026-12-28; QA did not look at the preview).
+
+* **Active deploy:** its commit message reads "AQP-690: DEF-245 checkpoint texts match the SCR-21 mock-up, gone and no-answer states (incl. DEF-250) (#…". Status: "Deployment successful". That text is the squash subject of #1242, which is `c6b8a60c`, the `master` head at the freeze. The DL reported the message, not the SHA.
+* **Deploy log:** "No pending migrations to apply".
+* **Migration pre-flight: passed, inferred from the `&&` chain and the migrate output.** The pre-deploy command in use is the one from #1197, where `migrate deploy` runs only after the pre-flight passes. **The DL did not quote the pre-flight line itself.**
+* **SHA written:** in both QA reports and at step 1 of the sheets. **Not yet in the release notes** (product-manager).
+
 ### Record
 
 | Item | Run or SHA | Result |
@@ -168,7 +175,7 @@ The page's meta description on `c6b8a60c` equals the one in the mock-up `SCR-21.
 | C5 AQP-693 | run 52326147678 | Automated Pass; DL steps open |
 | C6 AQP-690 | run 52326147678 | Automated Pass; DL steps open |
 | C7 defects and DL session | | |
-| C8 preview and records | | |
+| C8 preview and records | `c6b8a60c` | Preview CONFIRMED (DL sync report); pre-flight passed by inference; the release notes still need the SHA |
 
 ## Part 2: the DL session sheet (one sitting, steps 0 to 63)
 
@@ -190,7 +197,7 @@ The page's meta description on `c6b8a60c` equals the one in the mock-up `SCR-21.
 
 In the same deployment, open the **pre-deploy log**. You should see the line: **migrate-preflight: no other session holds a table lock; the migrations may start.** If it is not there, tell the orchestrator before you go on.
 
-Commit you saw: ______   Pre-flight line seen (yes or no): ______   Date: ______
+Commit you saw: **CONFIRMED `c6b8a60c`**, identified by the deploy's commit message (the #1242 subject), "Deployment successful"   Pre-flight line seen: **not quoted**; passed, inferred from the `&&` chain and the migrate output ("No pending migrations to apply")   Date: **2026-12-28** (the DL's sync report)
 
 ### Before you start
 
@@ -457,7 +464,7 @@ You should see: 50 customers again and **Showing 50 of ___ customers.** with the
 | Check | Steps | Pass / Fail | Step and what you saw, if Fail |
 |-------|-------|-------------|--------------------------------|
 | Database version | 0 | Pass (done 2026-12-28) | PostgreSQL 18.7 |
-| Deployed version | 1 | | |
+| Deployed version | 1 | Pass (CONFIRMED 2026-12-28) | `c6b8a60c`, by commit message; pre-flight line not quoted, see C8 |
 | R-2: revert that changes a formula | 2 to 12 | | |
 | R-2 tidy-up | 13 and 14 | | |
 | R-3: iPhone windows | 15 to 25 | | |
