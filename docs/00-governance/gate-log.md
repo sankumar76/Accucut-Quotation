@@ -8276,3 +8276,43 @@ Refs #346
 **Rationale at the sign-off (22 Dec, DL-939):** the recommendation was CONDITIONAL GO only because the words it rested on had been relayed and the release-notes lines were owed. The delivery lead has now given those words in writing, line by line, and their source is checked. The release-notes lines are written. What is left is records. So the outcome is **GO** on N-5, `543cb5209a25ce718ec5084fb7ce2b02a56b6368`. **The delivery lead approved; master recorded and ruled the outcome.** G8 approves the product only.
 
 **Posted:** nothing by master in this run (no Jira or GitHub write, by the brief). The orchestrator posts this recommendation now (C4). *Sign-off (DL-939):* again nothing by master. The orchestrator posts the decision on AQP-1 (playbook 3.3), and on AQP-508 and AQP-488 once QA's closures land. *(Was: nothing yet (draft). At the verdict, the orchestrator posts)* the decision on Jira AQP-1 under playbook 3.3, with the human-approval request (3.4).
+
+---
+
+## G8 – Release Readiness — CR-03 and CR-04 (the update after Release 1) — preparation, 2026-12-28 — NOT YET RECOMMENDED
+
+- **Decision:** none yet. This is master's preparation record (DL-993), not a recommendation. G8 is a human approval point: master recommends, and the DL approves (CLAUDE.md §1a, §3).
+- **Decided by:** master (preparation only) · **Human override:** none
+- **Attempt:** preparation; the recommendation is attempt 1
+- **Scope:** everything since the Release 1 G8 head `543cb520`: CR-04 (EPIC-14, Jira AQP-581, the customer master and import), CR-03 (EPIC-13, Jira AQP-668, checkpoints with master data) and the hardening fixes. **Hosted route only** (DL-990 (2)). The Windows package of record stays the Release 1 one (`543cb52`), which does not contain this work (KG-12).
+- **Candidate:** not yet named. Rule: DL-992 (the `master` head after AQP-689, AQP-690 and AQP-693 have merged).
+- **Artefacts read (records-aa, head `1a3d197b`):** `docs/06-reviews/final-cr03/{quality,standards,performance}.md`; `docs/06-reviews/final-cr04/{quality,standards,performance}.md`; `docs/07-qa/cr03-final-qa-report.md`; `docs/07-qa/cr04-final-qa-report.md`; `docs/02-product/release-notes-r1-to-cr03.md` (draft, `dec694a9`); `docs/04-architecture/test-strategy.md` 0.64; `docs/00-governance/risk-register.md` (RISK-067, RISK-068); Jira epics AQP-581 and AQP-668 and their children (read 2026-12-28).
+
+| # | Check | Mandatory | State on 2026-12-28 | Evidence and what closes it |
+|---|-------|-----------|---------------------|-----------------------------|
+| 1 | All stories Done or formally Deferred | ✱ | ❌ pending | CR-03: every child of AQP-668 is Done. CR-04: AQP-584 and AQP-585 are Done; AQP-582 (Ready for Dev), AQP-583 (In Progress) and AQP-586 (Ready for Dev) show stale statuses and move after the CR-04 acceptance (DL-993). Open fixes: AQP-690 (DEF-245, Sev-3, with DEF-250 / AQP-695 folded in) and AQP-693 (DEF-248, Major) |
+| 2 | No open Sev-1 or Sev-2; every Blocker, Critical and Major of the final review fixed or waived on the DL's word (§9 (3)) | ✱ | ❌ pending | CR-03 performance PRF-01 (Major) is fixed as DEF-244 (AQP-689, `7c49b989`). CR-04 performance PRF-01 (Major) stays Major because the DL expects over 300 customers (DL-990 (5), note (a)), and is fixed by AQP-693 (#1239, draft). DEF-087 and DEF-163 are carried on the DL's word until KG-12 (DL-990 (3)). DEF-173 is closed (AQP-539 Done). The other four reviews found no Blocker, Critical or Major |
+| 3 | Release notes present | ✱ | ⚠️ draft | `release-notes-r1-to-cr03.md` at `dec694a9`. It still holds the candidate placeholder (line 15), the CR-04 acceptance placeholder, R-2 and R-3 results "pending", and a DEF-173 row "pending QA" although AQP-539 is Done. The product-manager finishes it on the candidate. AQP-680's R7 then checks its delete wording ("removed from the portal", never "erased everywhere"; it is at line 73 today) |
+| 4 | Rollback plan stated | ✱ | ✅ draft | Release notes "Deployment & Rollback", "Rollback plan": the DL decides any rollback; the app version goes back first and keeps the data; nothing is migrated down. Re-read at the recommendation |
+| 5 | Final full review (§9 (3)) | ✱ | ✅ reports present | Six reports, three per change request. Verdicts: CR-03 quality and standards APPROVE WITH COMMENTS, performance REQUEST CHANGES (PRF-01, now fixed); CR-04 quality and standards APPROVE WITH COMMENTS, performance REQUEST CHANGES (PRF-01, AQP-693). The CR-03 quality review includes the C-676-2 re-checks, and all three pass: (a) AQP-685, (b) #1217's QLT-02 to QLT-04 fixed by #1231, and (c) the CR-03 migration follows the DEF-163 transaction rule. #1217 is closed |
+| 6 | QA acceptance of the candidate | ✱ | ❌ pending | Both final QA reports say "REJECT as it stands": a statement that the candidate and its evidence do not exist yet, not a failed test. No new Sev-1 or Sev-2. QA's R-6 regression is DL-992 |
+| 7 | Customer acceptance | ✱ | ⚠️ part | CR-03: ACCEPTED on `e3dcd43f` (AQP-681, DL-984). CR-04: none yet; a short customer acceptance comes before G8 (DL-990 (4)) |
+| 8 | Hand checks | ✱ | ❌ pending | R-2 and R-3 by the DL on the candidate (DL-990 (1)); R-1 and R-4 accepted as "not seen by hand; relies on the automated tests" |
+| 9 | Regression on the candidate | ✱ | ❌ pending | DL-992 (1) to (6): required checks, one Nightly, NFR-033 with DEF-244, the hosted pre-deploy log, the DL's sheets |
+| 10 | Risk register reviewed | ✱ | ⚠️ partial | Open and stated at G8: RISK-067 (NFR-033 not judged on the host; to H1, DL-990 (2)); RISK-068 (PostgreSQL 18.7 hosted, 17 in every test; score 6); RR-243 (DEF-243's cause unproven, DL-986); KG-12 (the Windows route). Master reads the whole register at the recommendation |
+| 11 | Human approval | ✱ | — | The DL approves in writing; master only recommends |
+
+**Conditions before master can recommend**
+
+| # | Owner | Artefact | Required | Due |
+|---|-------|----------|----------|-----|
+| P1 | developers; orchestrator | #1239 (AQP-693), AQP-690 | Both merged on green; AQP-693 with its focused review (done); AQP-690 with a focused review if its diff goes beyond strings (DL-991) | before the candidate |
+| P2 | orchestrator; QA | candidate | DL-992 (1) to (4) green and recorded, by tree | the recommendation |
+| P3 | the DL; QA | `cr03-final-qa-report.md`, `cr04-final-qa-report.md` | The DL's sheets on the candidate (R-2, R-3; CR-04 steps 26 to 63 with the timed steps); the short CR-04 customer acceptance; QA's reports updated to a recommendation | the recommendation |
+| P4 | product-manager | release notes | The placeholders filled from the candidate and the sheets; the DEF-173 row closed; the R7 wording checked by QA | the recommendation |
+| P5 | orchestrator | Jira and GitHub | Stories and epics moved as DL-993 says; each open issue (#1191, #1192, #1193, #1199, #1206, #1213, #1229) closed with a reference or deferred with a reason; #1240, SQR-693-02 and SQR-693-04 listed as follow-ups. DEF-250 (AQP-695, Sev-4) folds into AQP-690 and closes when it merges (coordinator's ruling, DL-993) | the recommendation |
+| P6 | the DL | the G8 pack | The deferred PRs #632, #836, #921, #1162 and #1181 put to the DL; the Dependabot PRs (#476, #1024, #1026 to #1029, #1189) listed | at G8 |
+
+**Risks registered:** RISK-068 (2026-12-28). RISK-067, RR-243 and KG-12 are carried.
+**Rationale:** The final reviews are complete, and one of their two Majors is already fixed. What remains is the candidate and its evidence, which the rule in DL-992 fixes in advance, so the recommendation can be tested against a known list. Nothing here is a recommendation: master recommends only on the named candidate, and the DL approves.
+**Posted:** nothing by master (no Jira or GitHub write for this record). The orchestrator links it from the Intake issue.
