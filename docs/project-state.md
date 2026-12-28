@@ -3,6 +3,26 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-28, pause 32 and its resume, G8 preparation, master for the orchestrator)
+
+- **Merged since the entry below:**
+  - **AQP-689 #1238 as `7c49b989`:** DEF-244, the revert preview and revert count read each part once. This fixes PRF-01, the Major from the final CR-03 performance review. AQP-689 is Done.
+  - **Records-z #1237 as `9167e192`:** DL-987 to DL-989.
+- **Pause 32** was taken and resumed. The resume point is #1239 comment 8142302656.
+- **Final full review (§9 (3)):** six reports are on records-aa (#1241). CR-03 has no open Major. CR-04's PRF-01 (Major) is fixed by AQP-693 (#1239, draft), because the DL expects over 300 customers (DL-990 (5)).
+- **The DL's decisions of 2026-12-28 (DL-990):**
+  - R-2 and R-3 are run by hand on the candidate; R-1 and R-4 are accepted as not seen by hand.
+  - CR-03 is released now, and NFR-033 is judged on the host at H1.
+  - DEF-087 and DEF-163 are carried until KG-12; DEF-173 is closed.
+  - CR-04 gets a short customer acceptance.
+  - AQP-586 AC-3 takes option (a).
+  - AQP-693's wordings are approved.
+  - PostgreSQL 18.7 on the hosted preview is RISK-068.
+- **Clearances (DL-991):** records-aa, AQP-689, AQP-690 and AQP-693. DEF-250 (AQP-695, Sev-4) folds into AQP-690 (DL-993).
+- **G8 candidate (DL-992):** the `master` head after AQP-689, AQP-690 and AQP-693 have merged. Its evidence is the required checks, one Nightly, NFR-033 with DEF-244, the hosted pre-deploy log, and then the DL's sheets.
+- **G8 preparation record (DL-993):** in the gate log, "G8 – Release Readiness — CR-03 and CR-04 ... preparation". It is not a recommendation.
+- **Decisions in this records PR:** DL-990 to DL-993.
+
 ## Daily update (2026-12-27 and 2026-12-28, pause 31 and its resume, hardening merges, master for the orchestrator)
 
 - **Merged since the entry below, newest first:**
