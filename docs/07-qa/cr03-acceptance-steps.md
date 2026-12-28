@@ -1,6 +1,6 @@
 # Checkpoints: acceptance steps to run with the customer (AQP-681)
 
-**Status:** drafted, not run. Run these **after AQP-685 merges, on the release candidate**, on the hosted preview.
+**Status:** run on 2026-12-27, accepted (report: `AQP-681-acceptance-report.md`). This file stays the blank template: the results are in the report. Run it **on the release candidate**, on the hosted preview.
 
 **Who runs them:** the DL, with the customer. You need a computer, the Admin sign-in for the hosted preview, and about an hour.
 
@@ -17,8 +17,8 @@
 | Run details | |
 |---|---|
 | Date | |
-| Release candidate (QA fills this in) | |
-| Date this update reached the hosted preview (QA fills this in) | |
+| Release candidate (QA fills this in) | `e3dcd43f` |
+| Date this update reached the hosted preview (QA fills this in) | 2026-12-27 |
 
 ## Part A: saving
 

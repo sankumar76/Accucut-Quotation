@@ -3,6 +3,46 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-27, later: CR-03 accepted by the customer, AQP-688 merged, master for the coordinator)
+
+- **Merged since the entry below:**
+  - **AQP-667 #1230 as `71b5d8e7`:** the #1199 migration pre-flight follow-ups.
+  - **Records-x #1234 as `053d203d`:** master's NO-GO, remediation (a), then GO (DL-981).
+  - **AQP-688 #1235 as `f15a1c36`:** DEF-243. The pre-flight now waits for the connection and says why it failed. Its focused review was APPROVE WITH COMMENTS (DL-983).
+- **AQP-681 ACCEPTED** by the customer on `e3dcd43f`, with no comments. The result was 34 Pass, 0 Fail and 8 Not run. Jira AQP-681 is Done (DL-984). QA's residual risks R-1 to R-6 are in the G8 inputs below.
+- **AQP-688 stays open** until the hosted pre-deploy log confirms the fix, because the cause is unproven. The DL has the re-try steps. The re-try's sync moves the preview off `e3dcd43f`.
+- **Update, the same day: the AQP-688 hosted re-try PASSED (DL-985), and AQP-688 closes as fixed (master's ruling, DL-986).** It passed at the first attempt, so the cause stays unproven and is carried as RR-243 in the G8 inputs. The preview now runs app code `f15a1c36`, so it is off the RC `e3dcd43f` (QA's R-6). The architect's `8b1fc37f` puts the hosted pre-flight back in use.
+- **Clearances (DL-982):** `fix/AQP-688-preflight-hosted` and `docs/AQP-1-records-y` (#1236, docs only), both from the DL on 2026-12-27.
+- **Decisions in this records PR:** DL-981 to DL-986.
+
+## CR-03 G8 inputs (master, 2026-12-27)
+
+Kept for the CR-03 G8 recommendation. Master recommends; the DL approves. This list holds evidence and residual risks, not a decision.
+
+- **Acceptance:** CR-03 is ACCEPTED by the customer on the RC `e3dcd43f` (AQP-681, DL-984). AQP-680, the restore rehearsal, is ACCEPT (Jira comment 16022, DL-978).
+- **AQP-688 (DEF-243, Sev-2): closed as fixed (DL-986).** The hosted re-try passed on 2026-12-27 (DL-985). **Residual risk RR-243** (owner: orchestrator):
+  - (a) the G8 candidate's hosted pre-deploy log is read for the pre-flight line;
+  - (b) any pre-flight failure, on any route, opens a new defect linked to DEF-243, with its `Diagnostic` line, and the old command is the hosted fallback;
+  - (c) G8 lists the cause as unproven, because the check passed at its first attempt.
+  - The Windows question from DL-981 is part of RR-243.
+- **Preview commit:** app code `f15a1c36` (DL-985), after the RC `e3dcd43f`. The code difference is #1230 and #1235 only, the migration pre-flight and `probeConnection`, and R-6 covers it.
+- **Open hardening PRs (2026-12-27):**
+  - #1225 (DEF-237);
+  - #1232 (#1228);
+  - #1233 (DEF-236);
+  - #1231 (#1217; it needs its NFR-033 reading);
+  - #1220 (DEF-241);
+  - #1221 (DEF-171);
+  - #1223 (DEF-240).
+  - Also issue #1229.
+- **QA's residual risks** (`docs/07-qa/AQP-681-acceptance-report.md`, section 5):
+  - R-1: no hand check against an Approved estimate (AC-CR3-7, 8).
+  - R-2: no hand-run revert that changes fields or formulas (O3 to O5).
+  - R-3: P2 and P3 not run, although an iPhone was available.
+  - R-4: P4 not run (no tablet).
+  - R-5: AQP-680's R7 waits for the CR-03 release notes.
+  - R-6: the G8 candidate after `e3dcd43f` needs its full regression.
+
 ## Daily update (2026-12-26 and 2026-12-27, pause 30 and its resume, CR-03 RC on the preview, master for the coordinator)
 
 - **Merged since the entry below:**
