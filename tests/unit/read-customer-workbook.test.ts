@@ -138,6 +138,85 @@ describe('the header rule decides, never the styling (AC-3, DL-738 (b))', () => 
   });
 });
 
+/**
+ * DEF-248 (AQP-693; CR-04 final review QLT-01; ux-spec 0.94; ADR-023 decision 2): ExcelJS gives every cell of a merged range the first cell's value, so a merge would copy one value into cells the Admin never typed.
+ * A workbook with a merge that covers one of the ten data columns, in the heading row or below, or that spans two or more columns from the heading row, wherever it starts, is refused whole (step 6b, before the header
+ * checks), naming at most five ranges and their number, never a value.
+ */
+describe('merged cells (AQP-693)', () => {
+  const rows = [inventedRow({ shortName: 'EXONE' }), inventedRow({ shortName: 'EXTWO' }), inventedRow({ shortName: 'EXTHREE' })];
+  const read = async (options: Parameters<typeof buildCustomerWorkbook>[1], data = rows) => readCustomerWorkbook(await buildCustomerWorkbook(data, options));
+  const merged = (...ranges: string[]) => ({ outcome: 'refused', refusal: { code: 'IMPORT_MERGED_CELLS', ranges, count: ranges.length } });
+
+  it.each([
+    ['a sideways merge across two data columns', 'E3:F3'],
+    ['a downward merge in one data column', 'F2:F4'],
+    ['a merge that starts in S.No and reaches a data column', 'A2:B2'],
+    ['a merge that starts in a data column and reaches past the last column', 'K3:M3'],
+    ['a merge in a data column below the last row', 'C20:C22'],
+  ])('refuses %s', async (_name, range) => {
+    expect(await read({ merges: [range] })).toEqual(merged(range));
+  });
+
+  it('refuses a merged heading as merged cells, not as a heading twice or a heading missing', async () => {
+    expect(await read({ merges: ['D1:E1'] })).toEqual(merged('D1:E1'));
+    expect(await read({ merges: ['B1:C1'] })).toEqual(merged('B1:C1'));
+  });
+
+  // ADR-023 verification (e): the merge starts in S.No, and Excel keeps only its text, so the Customer Code heading is hidden. The file is refused for the merge, not for a missing heading.
+  it('refuses a merge across the heading row that starts in S.No and hides the Customer Code heading', async () => {
+    expect(await read({ merges: ['A1:B1'] })).toEqual(merged('A1:B1'));
+  });
+
+  it('refuses a merge across two headings of ignored columns too: across the heading row it always hides a heading', async () => {
+    const extra = [{ heading: 'Remarks', values: ['invented note', 'invented note', 'invented note'] }, { heading: 'Notes', values: ['other', 'other', 'other'] }];
+    expect(await read({ extra, merges: ['L1:M1'] })).toEqual(merged('L1:M1'));
+  });
+
+  it('refuses a merge of a data heading with the cell under it', async () => {
+    expect(await read({ merges: ['I1:I2'] })).toEqual(merged('I1:I2'));
+  });
+
+  it.each([
+    ['only in S.No', 'A2:A4'],
+    ['only in an ignored column', 'L2:L4'],
+    ['only across ignored columns below the heading row', 'L3:M3'],
+    ['only down S.No from the heading row', 'A1:A3'],
+  ])('reads a workbook with a merge %s as it reads it without', async (_name, range) => {
+    const extra = [{ heading: 'Remarks', values: ['invented note', 'invented note', 'invented note'] }, { heading: 'Notes', values: ['other', 'other', 'other'] }];
+    const plain = await read({ extra });
+    expect(plain.outcome).toBe('read');
+    expect(await read({ extra, merges: [range] })).toEqual(plain);
+  });
+
+  it('places the data columns by their headings: a merge in an ignored column that stands where a data column usually does is not a fault', async () => {
+    const extra = [{ heading: 'Remarks', values: ['a', 'b', 'c'] }];
+    // Mobile is left of its usual place and the ignored column is last: a merge in column L never touches a data column, one in column I does.
+    expect((await read({ extra, order: ['sNo', 'shortName', 'name', 'mobile'], merges: ['L2:L3'] })).outcome).toBe('read');
+    expect(await read({ extra, order: ['sNo', 'shortName', 'name', 'mobile'], merges: ['D2:D3'] })).toEqual(merged('D2:D3'));
+  });
+
+  it('names every range, from the top and then from the left, and never a value of a cell', async () => {
+    // Fewer than five: all of them, and their number.
+    const data = [inventedRow({ address: 'CANARY-ADDRESS-693' }), inventedRow(), inventedRow(), inventedRow()];
+    const reading = await read({ merges: ['H5:I5', 'E2:F2', 'C3:C4'] }, data);
+    expect(reading).toEqual(merged('E2:F2', 'C3:C4', 'H5:I5'));
+    expect(JSON.stringify(reading)).not.toContain('CANARY');
+  });
+
+  it('names the first five of six ranges and says there are six', async () => {
+    const data = Array.from({ length: 6 }, () => inventedRow());
+    expect(await read({ merges: ['F6:F7', 'E2:F2', 'E3:F3', 'E4:F4', 'E5:F5', 'B6:C6'] }, data)).toEqual({
+      outcome: 'refused',
+      refusal: { code: 'IMPORT_MERGED_CELLS', ranges: ['E2:F2', 'E3:F3', 'E4:F4', 'E5:F5', 'B6:C6'], count: 6 },
+    });
+  });
+
+  it('comes before the header checks (step 6b before 7a): a merged data cell is named even when a heading is missing too', async () => {
+    expect(await read({ omit: ['Mobile'], merges: ['E3:F3'] })).toEqual(merged('E3:F3'));
+  });
+});
+
 describe('a file that is refused whole (AC-2, AC-3)', () => {
   const rows = [inventedRow()];
 

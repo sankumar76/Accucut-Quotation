@@ -10,8 +10,8 @@ import type { CustomerListDownload } from '@/components/features/masters/use-cus
 import type { ImportRefusal } from '@/lib/masters/customer-import-preview';
 
 /**
- * The whole-file refusal page of SCR-28 and the current list (STORY-14.04, AQP-585 AC-8; ux-spec 0.11.14 part 8): the control beside "Choose another file" in **five** refusals only (a heading missing, a heading twice, a
- * column with no heading, the sheet missing, no rows), in the card's foot for the three header refusals and in the row under the card for the other two; never on "too many rows" or "cannot be opened". Same words,
+ * The whole-file refusal page of SCR-28 and the current list (STORY-14.04, AQP-585 AC-8; ux-spec 0.11.14 part 8): the control beside "Choose another file" in **six** refusals only (a heading missing, a heading twice, a
+ * column with no heading, the sheet missing, no rows and, since ux-spec 0.94, merged cells), in the card's foot for the three header refusals and in the row for the others; never on "too many rows" or "cannot be opened". Same words,
  * Preparing, Failed and Portal busy as elsewhere. After a download the one line of ux-spec 0.11.14 part 8 (the delivery lead's answer): what the list holds and that it is the template, in a polite status. Every name is invented.
  */
 
@@ -22,6 +22,7 @@ const refusals: ReadonlyArray<readonly [ImportRefusal, boolean, 'foot' | 'row']>
   [{ code: 'IMPORT_COLUMN_UNNAMED', columns: ['L'] }, true, 'foot'],
   [{ code: 'IMPORT_SHEET_MISSING', sheetNames: ['Sheet1'] }, true, 'row'],
   [{ code: 'IMPORT_NO_ROWS' }, true, 'row'],
+  [{ code: 'IMPORT_MERGED_CELLS', ranges: ['E3:F3'], count: 1 }, true, 'row'],
   [{ code: 'IMPORT_TOO_MANY_ROWS', rows: 2500, limit: 2000 }, false, 'row'],
   [{ code: 'IMPORT_FILE_UNREADABLE' }, false, 'row'],
 ];

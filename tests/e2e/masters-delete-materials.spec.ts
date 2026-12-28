@@ -106,7 +106,7 @@ test.describe('AC-3, AC-7: a material a Draft part uses is refused, and the esti
 test.describe('SQR-03: the confirmation cannot be closed while its request is out', () => {
   test('Escape and Keep do nothing until the server has answered; then the dialog closes once and the notice shows', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     // The DELETE of this customer is held until the test lets it go; every other call passes.
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {

@@ -9,6 +9,9 @@ import {
   COST_CODE,
   COST_ROW,
   CUSTOMER_COUNT,
+  CUSTOMER_EMAIL_DOMAIN,
+  CUSTOMER_VOLUME_COUNT,
+  INVENTED_PHONES,
   INVENTED_EXCHANGE_RATES,
   INVENTED_MATERIAL,
   INVENTED_RATE,
@@ -24,6 +27,7 @@ import {
   queueTaskCode,
   seededNodeKind,
 } from '../../scripts/lib/lighthouse-data';
+import { CUSTOMER_IMPORT_MAX_ROWS } from '../../src/lib/masters/customer-import-limits';
 
 /**
  * G8-C-NFR9 (DL-251): the five key screens of `lighthouserc.cjs` and the data that the Lighthouse run's seed script makes for them are held to each other here, because the nightly run
@@ -86,6 +90,16 @@ describe('the planning volume (PRD NFR-011)', () => {
     expect(MATERIAL_COUNT).toBe(200);
     // The Admin, the Lead, the queue's Engineers and the measurement Engineer.
     expect(1 + 1 + QUEUE_ENGINEER_COUNT + 1).toBeLessThan(50);
+  });
+
+  it('reads the customer list again at the most customers one import file can add (DEF-248)', () => {
+    expect(CUSTOMER_VOLUME_COUNT).toBe(CUSTOMER_IMPORT_MAX_ROWS);
+    expect(CUSTOMER_VOLUME_COUNT).toBeGreaterThan(CUSTOMER_COUNT);
+  });
+
+  it('gives each customer phone numbers and an e-mail address from the invented ranges, so the list is as heavy as a real one', () => {
+    expect(INVENTED_PHONES).toEqual(Array.from({ length: 10 }, (_, index) => `+99 555 01${60 + index}`));
+    expect(CUSTOMER_EMAIL_DOMAIN).toBe('example.test');
   });
 
   it('adds items to the 15 the migration makes, never below them', () => {
