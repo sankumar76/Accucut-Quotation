@@ -3,6 +3,20 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-27 and 2026-12-28, pause 31 and its resume, hardening merges, master for the orchestrator)
+
+- **Merged since the entry below, newest first:**
+  - **AQP-686 #1220 as `420b8c6b`:** DEF-241, the import Confirm dialog adds the shared lock sentence. Jira AQP-686 is Done.
+  - **Records-y #1236 as `beb34ffe`:** on master's GO at `f3a7f202` (DL-987).
+  - **AQP-682 #1231 as `2c29d8a4`:** #1217, a customer with no rate row moves the revert's base. The NFR-033 reading of record is run 52205275052: revert p95 1124.3 ms (limit 5000 ms) and preview p95 249.1 ms (limit 2000 ms), on a tree equal to the squash (DL-988). #1217 stays open for QLT-05 and QLT-06.
+  - **AQP-663 #1233 as `3068f290`:** DEF-236, keyboard focus on the side navigation no longer scrolls the page. Jira AQP-663 is Done.
+  - **Earlier on 2026-12-27:** #1232 (#1228) as `855b4bad`, and #1225 (DEF-237) as `029f06be`.
+- **Pause 31** was taken and resumed. The resume point is #1223 comment 8137002068.
+- **Still in the queue:** #1221 (DEF-171) and #1223 (DEF-240). They are added in a second records commit if they merge before master's GO on records-z.
+- **G8 inputs:** RR-243 and QA's R-1 to R-6 stay as they are. The open-PR list in "CR-03 G8 inputs" is updated.
+- **Clearance (DL-989):** `docs/AQP-1-records-z`, docs only, from the DL on 2026-12-27.
+- **Decisions in this records PR:** DL-987 to DL-989.
+
 ## Daily update (2026-12-27, later: CR-03 accepted by the customer, AQP-688 merged, master for the coordinator)
 
 - **Merged since the entry below:**
@@ -26,15 +40,11 @@ Kept for the CR-03 G8 recommendation. Master recommends; the DL approves. This l
   - (c) G8 lists the cause as unproven, because the check passed at its first attempt.
   - The Windows question from DL-981 is part of RR-243.
 - **Preview commit:** app code `f15a1c36` (DL-985), after the RC `e3dcd43f`. The code difference is #1230 and #1235 only, the migration pre-flight and `probeConnection`, and R-6 covers it.
-- **Open hardening PRs (2026-12-27):**
-  - #1225 (DEF-237);
-  - #1232 (#1228);
-  - #1233 (DEF-236);
-  - #1231 (#1217; it needs its NFR-033 reading);
-  - #1220 (DEF-241);
+- **Open hardening PRs (updated 2026-12-28):**
   - #1221 (DEF-171);
   - #1223 (DEF-240).
-  - Also issue #1229.
+  - Also issues #1229 and #1217 (QLT-05, QLT-06).
+  - Merged since the 2026-12-27 list (DL-988): #1225 (`029f06be`), #1232 (`855b4bad`), #1233 (`3068f290`), #1231 (`2c29d8a4`, with its NFR-033 reading of record) and #1220 (`420b8c6b`).
 - **QA's residual risks** (`docs/07-qa/AQP-681-acceptance-report.md`, section 5):
   - R-1: no hand check against an Approved estimate (AC-CR3-7, 8).
   - R-2: no hand-run revert that changes fields or formulas (O3 to O5).
