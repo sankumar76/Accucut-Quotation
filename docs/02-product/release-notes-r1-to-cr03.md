@@ -2,7 +2,7 @@
 
 > **Draft for the CR-03 G8 recommendation.** One combined note for everything since Release 1 (the Release 1 G8 head,
 > `543cb520`): the customer master and Excel import (CR-04), checkpoints that include master data (CR-03), and the fixes
-> since. Written from the merge log `543cb520..9ba739b0`, PRD 6.7 and 6.8, ADR-022, the ux-spec, architecture 9.7.2, the two
+> since. Written from the merge log `543cb520..7c49b989`, the final CR-04 QA report, PRD 6.7 and 6.8, ADR-022, the ux-spec, architecture 9.7.2, the two
 > migration files, `docs/project-state.md`, the decision log, the DL-941 pre-check sheet, the AQP-681 acceptance report,
 > the AQP-680 rehearsal record and Jira. The decisions of 2026-12-28 below are as relayed by the coordinator. Nothing here
 > is a promise of a date.
@@ -55,6 +55,9 @@ All of these are for the Admin only. A Lead or an Engineer cannot open or use th
   created first starts at 0. The import does not read rates. A restored customer keeps the rates it had.
 - Limits: a file of up to 1 MB and 2,000 rows; up to 10 phone numbers for a customer; one e-mail address. When the import
   clears a field or removes a number, you also tick a box to say you have checked.
+- **A leading zero that Excel has already dropped cannot be recovered.**
+- **A run-together pair of numbers imports as one entry.** Separate phone numbers in the Mobile cell with a comma, a
+  semicolon, a slash or a line break.
 
 ### Checkpoints include master data (CR-03)
 
@@ -121,6 +124,14 @@ window adds: **"Other actions that ask for your password are paused for that tim
 
 Defects found and fixed inside the new work before this release (DEF-241, DEF-242, DEF-243) were never in Release 1.
 
+**Found in the final review of the new work, also never in Release 1:**
+
+| Defect | Summary | State |
+|--------|---------|-------|
+| DEF-244 (AQP-689) | The revert preview and the revert count read each part once, so a checkpoint whose revert removes many materials no longer times out. Revert speed (95th percentile): 1,201 ms; preview: 455 ms (NFR-033, test runner) | Merged (#1238, `7c49b989`) |
+| DEF-248 (AQP-693) | The Customers list shows 50 customers at a time, with **Show 50 more**; the search still covers the whole list. If an import is saved but its result cannot be shown, the screen says so ("The import finished, but we could not show the result.") and points to the audit log. A workbook with merged cells in the customer data columns or across the headings is refused whole, and the merged cells are named | Merging before the candidate |
+| DEF-245 (AQP-690) | The words on the checkpoint screens are matched to the approved mock-up | Merging before the candidate |
+
 ## Known Issues & Workarounds
 
 ### Decided by the DL on 2026-12-28
@@ -131,7 +142,7 @@ Defects found and fixed inside the new work before this release (DEF-241, DEF-24
 | R-4 | Checkpoint screens on a tablet: **not seen by hand; relies on the automated tests.** Accepted as a risk | If a screen looks wrong on a tablet, use a computer | None |
 | R-2 | A revert that changes fields or formulas was not seen by hand at acceptance. The DL runs it on the G8 candidate once it is deployed. **result: <pending>** | None | Depends on the result |
 | R-3 | The revert window, delete window and Deleted checkpoints on a phone were not seen by hand at acceptance. The DL runs it on the G8 candidate once it is deployed. **result: <pending>** | If a button cannot be reached on a phone, use a computer | Depends on the result |
-| NFR-033 (RISK-067) | The revert speed target (95 of 100 reverts within 5 seconds) is **not yet judged on the real host.** Test-runner readings pass (latest on the revert code: revert 1.1 seconds, preview 0.25 seconds) but say nothing about the host. CR-03 releases now | None needed | Stays open until H1 |
+| NFR-033 (RISK-067) | The revert speed target (95 of 100 reverts within 5 seconds) is **not yet judged on the real host.** Test-runner readings pass (latest on the revert code, with DEF-244: revert 1,201 ms, preview 455 ms) but say nothing about the host. CR-03 releases now | None needed | Stays open until H1 |
 | DEF-087, DEF-163 (Sev-2, Windows route and safe database updates) | Carried on the DL's word until the local install test (**KG-12**). **This release is for the hosted route only** | Do not use it on a Windows install | The local install test, if the customer chooses a local install |
 | DEF-173 (Sev-2, local folder paths for a network folder) | To be checked and closed by QA. **result: <pending>** | None recorded | <pending QA> |
 
@@ -142,6 +153,8 @@ Defects found and fixed inside the new work before this release (DEF-241, DEF-24
 | GitHub #1213 | After a revert, the success message gives no estimate counts. It says "Estimates are unchanged." | Read the counts in the revert window before you type your password | Not set |
 | RR-243 (DEF-243, closed) | The upgrade's database pre-flight failed once on the hosted preview, changed nothing, and passed at the first try after the fix (2026-12-27). Neither the cause nor the retry is proven | If it fails, the upgrade does not start and nothing is changed. Keep the earlier pre-deploy command as the fallback and report the `Diagnostic` line. A new defect is opened | Only if it happens again |
 | NFR-037 | The import speed target (10 seconds at 2,000 rows; 5 seconds for the first load of about 186 rows) is not yet measured on the real host | None needed | With H1 |
+| RISK-068 | **The hosted preview runs PostgreSQL 18.7, while every test runs PostgreSQL 17.** A fault that shows only on 18 would not be caught by a test. Moving data from an 18 database to a Windows install on 17 is not supported | None needed to use the portal | A nightly PostgreSQL 18 test job is recommended after G8 |
+| GitHub #1240 | The Customers list returns to the first 50 after a slow re-read, for example after a delete. No data is affected | Search for the customer, or press **Show 50 more** again | Follow-up; not set |
 | Skipped rows | Rows the import skips cannot be downloaded | Fix them in your own file, using the row numbers and reasons in the preview, and import again | Not planned (FR-136) |
 | Wording (AQP-681, step O7) | The Delete permanently window speaks of a master-data copy also for an older checkpoint that has none | None needed | Not set |
 
@@ -158,8 +171,9 @@ The full text and workarounds are in `release-notes-r1-g8.md`. They were not re-
 **Since the customer's acceptance of CR-03 on `e3dcd43f`.** Later changes were not seen in that run. Two touch checkpoints:
 the revert now also answers "Something changed since you opened this." when a customer with no rate row is added between the
 preview and the revert (#1231), and an unused text was removed (#1232). The upgrade pre-flight also changed (#1230, #1235),
-as did the screen fixes DEF-171, DEF-236, DEF-237, DEF-240 and DEF-241. The full regression of the named G8 candidate is
-still to be recorded.
+as did the screen fixes DEF-171, DEF-236, DEF-237, DEF-240 and DEF-241. The fixes from the final review (DEF-244, DEF-245,
+DEF-248) also come after that run, and DEF-244 changes the revert and its preview. The full regression of the named G8
+candidate is still to be recorded.
 
 ## Breaking Changes / Migration Steps
 
