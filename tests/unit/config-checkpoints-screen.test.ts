@@ -1,10 +1,11 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { SaveForm } from '@/components/features/config/checkpoints-screen';
+import { CheckpointsScreen, SaveForm } from '@/components/features/config/checkpoints-screen';
 import { CheckpointsList } from '@/components/features/config/checkpoints-table';
 import {
+  CHECKPOINTS_META_DESCRIPTION,
   CHOOSE_ANOTHER_NAME,
   DELETED_CHECKPOINTS_LINK,
   DO_NOT_SAVE,
@@ -13,6 +14,8 @@ import {
   sameStateSentence,
   SAVE_ANYWAY,
   SAVE_HINT,
+  SAVE_UNCONFIRMED,
+  SAVE_UNCONFIRMED_TITLE,
   VERSION_HELP,
 } from '@/components/features/config/checkpoints-texts';
 import { DELETED_CHECKPOINTS_PATH } from '@/lib/config/checkpoint';
@@ -24,6 +27,32 @@ import type { CheckpointRow } from '@/lib/config/checkpoints-client';
  * the table in its own named region and a card for each row). The revert dialog's states and the notice after a revert are `config-revert-dialog.test.ts`. The words are written out here from the UX spec and the story, not
  * imported from the product, so a changed sentence fails a test. The layouts at 375, 768 and 1280 px, axe, focus and the keyboard are `tests/e2e/checkpoints.spec.ts`. Every name is invented.
  */
+
+// The page as it is drawn once the current configuration has arrived: the read is the browser's, so the hook that holds it answers here.
+vi.mock('@/components/features/config/use-checkpoint-data', () => ({
+  useCheckpointData: () => ({
+    status: 'ready',
+    rows: [],
+    current: { number: 9, savedAt: '2026-11-02T06:00:00.000Z', savedBy: 'Invented Admin', estimatesInUse: 3 },
+    read: () => Promise.resolve(),
+    refresh: () => Promise.resolve(),
+  }),
+}));
+
+// The notice after a save is the save hook's: the test gives it one, and otherwise the hook is the product's own.
+const saveHook = vi.hoisted(() => ({ notice: null as { tone: 'success' | 'danger'; text: string } | null }));
+vi.mock('@/components/features/config/use-save-checkpoint', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/features/config/use-save-checkpoint')>();
+  return {
+    ...actual,
+    useSaveCheckpoint: (inputs: Parameters<typeof actual.useSaveCheckpoint>[0]) => {
+      const save = actual.useSaveCheckpoint(inputs);
+      return saveHook.notice === null ? save : { ...save, notice: saveHook.notice };
+    },
+  };
+});
+// The page's metadata is read from the page itself; its server parts are not needed for that.
+vi.mock('@/server/composition', () => new Proxy({}, { get: (_target, name) => (name === 'then' ? undefined : () => ({})) }));
 
 const row = (overrides: Partial<CheckpointRow> = {}): CheckpointRow => ({
   id: '00000000-0000-4000-8000-0ddd00000002',
@@ -47,6 +76,49 @@ const ROWS: ReadonlyArray<CheckpointRow> = [
 
 const render = (props: Partial<Parameters<typeof CheckpointsList>[0]> = {}): string =>
   renderToStaticMarkup(createElement(CheckpointsList, { rows: ROWS, onRevert: () => undefined, pressedRowId: null, ...props }));
+
+describe('STD-01 of the CR-03 review: the page says that a checkpoint holds the master data (mock-up SCR-21)', () => {
+  const html = renderToStaticMarkup(createElement(CheckpointsScreen));
+
+  it('describes the page in the words of the mock-up', () => {
+    expect(html).toContain('Save the configuration (fields and formulas) and the master data under a name, and go back to them later. Checkpoints never touch estimate data.');
+  });
+
+  it('has the mock-up\'s meta description', () => {
+    expect(CHECKPOINTS_META_DESCRIPTION).toBe('Save named checkpoints of the configuration and master data, revert to one, delete one, and restore or delete permanently from Deleted checkpoints.');
+  });
+
+  it('calls the version on the current card "Configuration version": a version is only the configuration\'s', () => {
+    expect(html).toMatch(/<dt[^>]*>Configuration version<\/dt><dd[^>]*>9<\/dd>/);
+    expect(html).not.toMatch(/<dt[^>]*>Version<\/dt>/);
+  });
+});
+
+describe('DEF-250 (AQP-695): the tab title and the save that got no answer (mock-up SCR-21)', () => {
+  it('names the browser tab "Checkpoints", while the page\'s heading stays "Checkpoints and versions"', async () => {
+    const { metadata } = await import('@/app/(portal)/config/checkpoints/page');
+    expect(metadata.title).toBe('Checkpoints');
+    expect(metadata.openGraph.title).toBe('Checkpoints · Accucut RFQ Portal');
+    expect(renderToStaticMarkup(createElement(CheckpointsScreen))).toMatch(/<h1[^>]*>Checkpoints and versions<\/h1>/);
+  });
+
+  it('says a save with no answer in a title and a body', () => {
+    expect(SAVE_UNCONFIRMED_TITLE).toBe('The portal did not answer.');
+    expect(SAVE_UNCONFIRMED).toBe('It is not known whether the checkpoint was saved. Look at the list before you try again.');
+    saveHook.notice = { tone: 'danger', text: SAVE_UNCONFIRMED };
+    const html = renderToStaticMarkup(createElement(CheckpointsScreen));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain('The portal did not answer.');
+    expect(html).toContain('It is not known whether the checkpoint was saved. Look at the list before you try again.');
+  });
+
+  it('keeps the title "Saved" for a save that worked', () => {
+    saveHook.notice = { tone: 'success', text: 'Checkpoint "Invented" saved.' };
+    const html = renderToStaticMarkup(createElement(CheckpointsScreen));
+    expect(html).toContain('>Saved</');
+    expect(html).not.toContain('The portal did not answer.');
+  });
+});
 
 describe('AC-3: the table (mock-up SCR-21)', () => {
   it('heads the table Checkpoint and Saved, with an action column named for a screen reader, in a named, focusable, scrollable region, and has no "What it holds" column', () => {

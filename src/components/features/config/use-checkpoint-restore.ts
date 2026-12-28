@@ -11,12 +11,12 @@ import type { RestoreCheckpointDialogProps } from './restore-checkpoint-dialog';
 import type { RestoreTarget } from './use-restore';
 
 /**
- * What Deleted checkpoints holds around the Restore dialog (CR-03, AQP-678), apart from how it looks: which checkpoint's dialog is open, the notice after a restore, and where focus goes when the dialog closes. The
+ * What Deleted checkpoints holds around the Restore dialog (CR-03, AQP-678), apart from how it looks: which checkpoint's dialog is open, the notice after it closed by itself, and where focus goes when it closes. The
  * dialog's own code is **not** in the first load of the page (NFR-009, ADR-016): a bare `import()` on the first press of a Restore button, through the shared first-open loader (`useDialogOpener`, architecture section
  * 10); the type of its props is imported as a type only.
  *
- * **Focus.** The button that was pressed gets focus back when the dialog closes without a restore. After a restore the row is gone from this list, so focus moves to the notice (`role="status"`, `tabindex="-1"`),
- * which the screen places and focuses once the list is read again.
+ * **Focus.** The button that was pressed gets focus back when the dialog closes without a restore. After a restore, or when the checkpoint is found gone (404, AQP-690), the row is gone from this list, so focus moves to
+ * the notice (`tabindex="-1"`), which the screen places and focuses.
  */
 
 const loadDialog = () => import('./restore-checkpoint-dialog').then((module) => module.RestoreCheckpointDialog);
@@ -28,6 +28,9 @@ function remember(ref: { current: Opener | null }, value: Opener | null): void {
 
 const LOADER_ID = 'deleted-checkpoints-restore-dialog';
 const RESTORE_ACTION = 'restore';
+
+/** What the page says after the dialog closed by itself: the restore worked, or the checkpoint was not in Deleted checkpoints any more. */
+export type RestoreNotice = { readonly kind: 'restored'; readonly result: RestoredCheckpoint } | { readonly kind: 'gone'; readonly name: string };
 
 export interface CheckpointRestoreInputs {
   /** Reads the list again, so what is on screen is the server's. */
@@ -41,7 +44,7 @@ export interface CheckpointRestoreInputs {
 export function useCheckpointRestore({ readAgain, listFailed, otherPending }: CheckpointRestoreInputs) {
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<RestoreTarget | null>(null);
-  const [restored, setRestored] = useState<RestoredCheckpoint | null>(null);
+  const [restored, setRestored] = useState<RestoreNotice | null>(null);
   const returnToRef = useRef<Opener | null>(null);
   const { loader, pressed, opener, press } = useDialogOpener<RestoreCheckpointDialogProps>({ id: LOADER_ID, load: loadDialog });
 
@@ -58,12 +61,12 @@ export function useCheckpointRestore({ readAgain, listFailed, otherPending }: Ch
     setRestored(null);
   }
 
-  /** The restore worked: close, say so above the list, read the list again. The row is gone, so focus does not return to its button; the screen moves it to the notice. */
-  function onRestored(result: RestoredCheckpoint): void {
+  /** The row is gone (restored by this dialog, or found already gone): close, say so above the list, read the list again. Focus does not return to the row's button; the screen moves it to the notice. */
+  function leave(notice: RestoreNotice | null): void {
     remember(returnToRef, null);
     remember(opener, null);
     setOpen(false);
-    setRestored(result);
+    setRestored(notice);
     void readAgain();
   }
 
@@ -74,7 +77,7 @@ export function useCheckpointRestore({ readAgain, listFailed, otherPending }: Ch
   }
 
   function onCloseAutoFocus(event: Event): void {
-    // Radix has no trigger to return focus to, so it is placed here. After a restore the notice takes it (the screen), so nothing is placed.
+    // Radix has no trigger to return focus to, so it is placed here. When the row is gone the notice takes it (the screen), so nothing is placed.
     event.preventDefault();
     if (returnToRef.current === null) return;
     focusOpener(returnToRef.current, listFailed);
@@ -89,7 +92,8 @@ export function useCheckpointRestore({ readAgain, listFailed, otherPending }: Ch
     loader,
     pressedRowId: loader.pending && pressed?.action === RESTORE_ACTION ? pressed.itemId : null,
     onRestore,
-    onRestored,
+    onRestored: (result: RestoredCheckpoint) => leave({ kind: 'restored', result }),
+    onGone: () => leave(target === null ? null : { kind: 'gone', name: target.name }),
     onStale,
     onCloseAutoFocus,
   };

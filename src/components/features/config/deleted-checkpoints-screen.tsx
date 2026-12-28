@@ -23,6 +23,8 @@ import {
   ERROR_DESCRIPTION,
   ERROR_RETRY,
   ERROR_TITLE,
+  GONE_LINE,
+  goneTitle,
   FOOTNOTE,
   FOOTNOTE_AUTOMATIC,
   FOOTNOTE_MATCHES,
@@ -45,25 +47,27 @@ import { useDeletedCheckpoints, type DeletedCheckpointsData } from './use-delete
  * Deleted checkpoints (CR-03, AQP-678; FR-142; ux-spec SCR-21 items 11 and 12; mock-up states `bin`, `binempty`, `binloading`, `binerror`): the list of the checkpoints the Admin deleted, each with Restore, and the dialog that
  * asks for the Admin's password (fetched on the first press, not in the first load, NFR-009). The page has checked the role and sent nothing; the screen asks the route itself, so its Loading and Error states are real:
  * the skeleton after 300 ms, and "We could not load the deleted checkpoints" with "Try again". It decides nothing: the names, the labels, the words of a refusal and the restore are the server's. There is
- * deliberately no `loading.tsx` beside the page (it would turn the 403 of a refused role into a streamed 200, QLT-72).
+ * deliberately no `loading.tsx` beside the page (it would turn the 403 of a refused role into a streamed 200, QLT-72). A Restore or a Delete permanently that finds its checkpoint gone (404) is said here, in a warning
+ * above the list that takes focus (AQP-690), as the checkpoints page says it for Delete.
  */
 
 const SKELETON_ROWS = 3;
 export const RESTORED_NOTICE_ID = 'deleted-checkpoints-restored';
 export const PURGED_NOTICE_ID = 'deleted-checkpoints-purged';
+export const GONE_NOTICE_ID = 'deleted-checkpoints-gone';
 
 /** The dialog, once its code is here (not in the first load, NFR-009). The checkpoint it is about stays set after it closes, so its text does not change while the panel fades out. */
 function RestoreDialogHost({ restore }: { readonly restore: CheckpointRestore }) {
   const Dialog = restore.loader.Overlay;
   if (Dialog === null || restore.target === null) return null;
-  return <Dialog open={restore.open} onOpenChange={restore.setOpen} target={restore.target} onRestored={restore.onRestored} onStale={restore.onStale} onCloseAutoFocus={restore.onCloseAutoFocus} />;
+  return <Dialog open={restore.open} onOpenChange={restore.setOpen} target={restore.target} onRestored={restore.onRestored} onGone={restore.onGone} onStale={restore.onStale} onCloseAutoFocus={restore.onCloseAutoFocus} />;
 }
 
 /** The Delete permanently dialog, once its code is here (not in the first load, NFR-009). */
 function PurgeDialogHost({ purge }: { readonly purge: CheckpointPurge }) {
   const Dialog = purge.loader.Overlay;
   if (Dialog === null || purge.target === null) return null;
-  return <Dialog open={purge.open} onOpenChange={purge.setOpen} target={purge.target} onPurged={purge.onPurged} onStale={purge.onStale} onCloseAutoFocus={purge.onCloseAutoFocus} />;
+  return <Dialog open={purge.open} onOpenChange={purge.setOpen} target={purge.target} onPurged={purge.onPurged} onGone={purge.onGone} onStale={purge.onStale} onCloseAutoFocus={purge.onCloseAutoFocus} />;
 }
 
 /** What the list card shows: the error with "Try again", the skeleton, the empty state, or the rows with their footnote. */
@@ -115,18 +119,20 @@ export function DeletedCheckpointsScreen() {
   const purge = useCheckpointPurge({ readAgain: data.refresh, listFailed: data.status === 'error', otherPending: () => restore.loader.pending });
   const restored = restore.restored;
   const purged = purge.purged;
+  // Only one of the two can hold this at a time: a press on a row clears the other verb's notice.
+  const goneName = restored?.kind === 'gone' ? restored.name : purged?.kind === 'gone' ? purged.name : null;
 
   // The first read starts when the screen opens: the status is `loading` already, so nothing is set first.
   useEffect(() => {
     void read();
   }, [read]);
 
-  // After a restore the dialog's button is gone with its row: the notice that says what happened takes focus, so it is read and the next Tab is in the page.
+  // When the dialog closed by itself its button is gone with its row: the notice that says what happened takes focus, so it is read and the next Tab is in the page.
   useEffect(() => {
-    if (restored !== null) document.getElementById(RESTORED_NOTICE_ID)?.focus();
+    if (restored !== null) document.getElementById(restored.kind === 'gone' ? GONE_NOTICE_ID : RESTORED_NOTICE_ID)?.focus();
   }, [restored]);
   useEffect(() => {
-    if (purged !== null) document.getElementById(PURGED_NOTICE_ID)?.focus();
+    if (purged !== null) document.getElementById(purged.kind === 'gone' ? GONE_NOTICE_ID : PURGED_NOTICE_ID)?.focus();
   }, [purged]);
 
   return (
@@ -140,8 +146,8 @@ export function DeletedCheckpointsScreen() {
         </Button>
       </p>
       <PageHeader title={DELETED_TITLE} description={DELETED_DESCRIPTION} />
-      {restored === null ? null : (
-        <Notice tone="success" title={restoredTitle(restored.name)} focusId={RESTORED_NOTICE_ID}>
+      {restored?.kind !== 'restored' ? null : (
+        <Notice tone="success" title={restoredTitle(restored.result.name)} focusId={RESTORED_NOTICE_ID}>
           <span className="block">{RESTORED_LINE}</span>
           <span className="block">
             <Link href={CHECKPOINTS_PATH} className="font-semibold text-primary-ink underline underline-offset-2">
@@ -150,9 +156,14 @@ export function DeletedCheckpointsScreen() {
           </span>
         </Notice>
       )}
-      {purged === null ? null : (
-        <Notice tone="success" title={purgedTitle(purged)} focusId={PURGED_NOTICE_ID}>
+      {purged?.kind !== 'purged' ? null : (
+        <Notice tone="success" title={purgedTitle(purged.name)} focusId={PURGED_NOTICE_ID}>
           {PURGED_LINE}
+        </Notice>
+      )}
+      {goneName === null ? null : (
+        <Notice tone="warn" role="alert" title={goneTitle(goneName)} focusId={GONE_NOTICE_ID}>
+          {GONE_LINE}
         </Notice>
       )}
       {restore.loader.failed ? <Notice tone="danger">{DIALOG_FAILED_LINE}</Notice> : null}

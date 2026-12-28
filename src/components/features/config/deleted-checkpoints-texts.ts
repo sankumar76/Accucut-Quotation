@@ -62,8 +62,9 @@ export const RESTORING_LABEL = 'Restoring';
 export const RESTORING_STATUS = 'Restoring the checkpoint. Please wait.';
 export const BUSY_TITLE = 'This checkpoint is being used by another change.';
 export const BUSY_LINE = 'Wait a moment, then try again.';
-export const RESTORE_UNCONFIRMED =
-  'The portal did not answer, so it is not known whether the checkpoint was restored. Look at the list before you try again.';
+/** No usable answer came (ux-spec SCR-21 item 7): the title of both dialogs of this page, and the Restore's line. The permanent delete's line travels with its dialog. */
+export const NO_ANSWER_TITLE = 'The portal did not answer.';
+export const RESTORE_NO_ANSWER_LINE = 'It is not known whether the checkpoint was restored. Look at Deleted checkpoints and the list before you try again.';
 export const DIALOG_FAILED_LINE = 'The restore window did not open. Check your connection and try again.';
 
 // ---- The Delete permanently dialog: its words are in `purge-checkpoint-texts.ts`, so they travel with the dialog and not with the page (NFR-009) ----
@@ -72,6 +73,10 @@ export const PURGE_DIALOG_FAILED_LINE = 'The delete window did not open. Check y
 // ---- After a permanent delete ----------------------------------------------------------------------------------------------------------------------------
 export const purgedTitle = (name: string): string => `Checkpoint "${name}" deleted permanently.`;
 export const PURGED_LINE = 'It is removed from the live database, so it can no longer be restored in the portal. Backup copies made before now still hold it.';
+
+// ---- A Restore or a permanent delete of a checkpoint that is gone (404) --------------------------------------------------------------------------------
+export const goneTitle = (name: string): string => `Checkpoint "${name}" is no longer in Deleted checkpoints.`;
+export const GONE_LINE = 'It may already have been restored, or removed, in another window. The list is up to date.';
 
 // ---- After a restore ----------------------------------------------------------------------------------------------------------------------------------
 export const restoredTitle = (name: string): string => `Checkpoint "${name}" restored.`;

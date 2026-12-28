@@ -23,6 +23,6 @@ export const PURGING_STATUS = 'Deleting the checkpoint. Please wait.';
 export const PURGE_MATCHES_NOTICE = 'This checkpoint matches the current state. After you change anything you cannot go back to it.';
 /** The delivery lead's sentence (DL-950), exact, for an automatic "Before revert" checkpoint. The date and time are the row's saved time: `dd/mm/yyyy hh:mm`, no comma and no "IST". */
 export const purgeUndoNotice = (savedAt: Date): string => `This checkpoint is the undo for the revert of ${formatIst(savedAt).replace(', ', ' ').replace(/ IST$/, '')}. After you delete it you cannot undo that revert.`;
-export const PURGE_UNCONFIRMED =
-  'The portal did not answer, so it is not known whether the checkpoint was deleted. Look at the list before you try again.';
+/** No usable answer came (ux-spec SCR-21 item 7): the line under the page's shared title. */
+export const PURGE_NO_ANSWER_LINE = 'It is not known whether the checkpoint was deleted permanently. Look at Deleted checkpoints and the list before you try again.';
 

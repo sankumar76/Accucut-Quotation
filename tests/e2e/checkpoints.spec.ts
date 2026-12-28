@@ -158,7 +158,7 @@ test.describe('the Admin', () => {
     await answerReads(page);
     await openCheckpoints(page);
     await expect(page.getByRole('heading', { name: 'Current configuration' })).toBeVisible();
-    await expect(page.getByRole('term').filter({ hasText: 'Version' })).toBeVisible();
+    await expect(page.getByRole('term').filter({ hasText: /^Configuration version$/ })).toBeVisible();
     // Exact: a card for the row of version 9 says "Saved 02/11/2026, 11:30 IST by Meera Iyer", which a part-text match would also find (strict mode).
     await expect(page.getByText('02/11/2026, 11:30 IST by Meera Iyer', { exact: true })).toBeVisible();
     await expect(page.getByText('3 estimates')).toBeVisible();
@@ -184,6 +184,17 @@ test.describe('the Admin', () => {
     else await expect(page.getByRole('list', { name: 'Saved checkpoints' })).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
+  });
+
+  test('DEF-250: the tab is named "Checkpoints", and a save with no answer says in an alert that it is not known whether it was saved', async ({ page }) => {
+    await answerReads(page);
+    await page.route('**/api/v1/config/checkpoints', (route) => (route.request().method() === 'POST' ? route.abort('failed') : route.fallback()));
+    await openCheckpoints(page);
+    await expect(page).toHaveTitle('Checkpoints · Accucut RFQ Portal');
+    await page.getByLabel('Save as a checkpoint').fill('Another checkpoint');
+    await page.getByRole('button', { name: 'Save checkpoint' }).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'The portal did not answer.' });
+    await expect(alert).toContainText('It is not known whether the checkpoint was saved. Look at the list before you try again.');
   });
 
   test('AC-C32-4: the help line says that a checkpoint holds the master data, and Save sends the name with confirmSameState false', async ({ page }) => {

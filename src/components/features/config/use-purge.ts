@@ -11,7 +11,7 @@ import { phaseAfterPurge, type RestorePhase } from '@/lib/config/deleted-checkpo
  * the refusals are the same codes (`lib/config/deleted-checkpoints-phase.ts`).
  *
  * **The password** is an argument of `submit` and is never kept here: it is sent in the one request and the form clears it as soon as it is sent. A wrong password stays in the confirm state with the screen's words
- * under the field. A busy checkpoint keeps the dialog open to try again. A checkpoint that is gone and an answer that was lost ask the screen to read the list again.
+ * under the field. A busy checkpoint keeps the dialog open to try again. A checkpoint that is gone closes the dialog and the screen says so; an answer that was lost asks the screen to read the list again.
  */
 
 /** The checkpoint the dialog is about, with what the two warnings of ux-spec 11.3 need: the server's flag and the kind and saved time of the row. Nothing here is a value of the configuration. */
@@ -28,19 +28,21 @@ export interface PurgeInputs {
   readonly target: PurgeTarget;
   /** The delete worked: the screen closes the dialog and says so. */
   readonly onPurged: () => void;
+  /** The checkpoint is not in Deleted checkpoints any more (404): the screen closes the dialog and says so. */
+  readonly onGone: () => void;
   /** The list is out of date, or no usable answer came: read it again so the page tells the truth. The dialog stays open with its sentence. */
   readonly onStale: () => void;
   /** True while the delete is under way. A ref, not state: a second press must not send a second request, and the dialog's shell reads it so the dialog cannot be dismissed meanwhile. */
   readonly inFlightRef: RefObject<boolean>;
 }
 
-export function usePurge({ target, onPurged, onStale, inFlightRef }: PurgeInputs) {
+export function usePurge({ target, onPurged, onGone, onStale, inFlightRef }: PurgeInputs) {
   const [phase, setPhase] = useState<RestorePhase>({ kind: 'confirm' });
   const [passwordError, setPasswordError] = useState<string | null>(null);
   // The screen's callbacks are read when an answer comes, not when the dialog was opened.
-  const callbacks = useRef({ onPurged, onStale });
+  const callbacks = useRef({ onPurged, onGone, onStale });
   useEffect(() => {
-    callbacks.current = { onPurged, onStale };
+    callbacks.current = { onPurged, onGone, onStale };
   });
 
   async function submit(password: string): Promise<void> {
@@ -51,6 +53,7 @@ export function usePurge({ target, onPurged, onStale, inFlightRef }: PurgeInputs
     const change = phaseAfterPurge(await purgeDeletedCheckpoint(target.id, password));
     inFlightRef.current = false;
     if ('purged' in change) return callbacks.current.onPurged();
+    if ('gone' in change) return callbacks.current.onGone();
     setPasswordError(change.passwordError);
     setPhase(change.phase);
     if (change.stale) callbacks.current.onStale();

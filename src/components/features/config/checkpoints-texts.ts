@@ -5,8 +5,10 @@
  */
 
 export const CHECKPOINTS_TITLE = 'Checkpoints and versions';
-export const CHECKPOINTS_META_DESCRIPTION = 'Save named checkpoints of the worksheet configuration and revert to one.';
-export const CHECKPOINTS_DESCRIPTION = 'Save the field and formula configuration under a name, and go back to it later. Checkpoints never touch estimate data.';
+/** The browser tab's title is shorter than the page's heading, as the mock-up's `<title>` is (DEF-250). */
+export const CHECKPOINTS_META_TITLE = 'Checkpoints';
+export const CHECKPOINTS_META_DESCRIPTION = 'Save named checkpoints of the configuration and master data, revert to one, delete one, and restore or delete permanently from Deleted checkpoints.';
+export const CHECKPOINTS_DESCRIPTION = 'Save the configuration (fields and formulas) and the master data under a name, and go back to them later. Checkpoints never touch estimate data.';
 
 /** The current version card. */
 export const CURRENT_TITLE = 'Current configuration';
@@ -41,7 +43,8 @@ export const DO_NOT_SAVE = 'Do not save';
 export const CHOOSE_ANOTHER_NAME = 'Choose a different name.';
 export const NOTHING_SAVED = 'Nothing was saved.';
 export const DELETED_CHECKPOINTS_LINK = 'Open Deleted checkpoints';
-export const SAVE_UNCONFIRMED = 'The portal did not answer, so it is not known whether the checkpoint was saved. Look at the list before you try again.';
+export const SAVE_UNCONFIRMED_TITLE = 'The portal did not answer.';
+export const SAVE_UNCONFIRMED = 'It is not known whether the checkpoint was saved. Look at the list before you try again.';
 
 /** The list. */
 export const LIST_TITLE = 'Saved checkpoints';

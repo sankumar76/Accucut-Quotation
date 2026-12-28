@@ -15,7 +15,8 @@ import { test } from './support/test';
  * What is checked: the button on every row, named by its visible words first and then the checkpoint, Restore above it, both 36 px high; the `alertdialog` (what it does in the honest words, a labelled password with a
  * hint, the safe button "Keep it in Deleted checkpoints" holding focus, the danger button disabled until a password is typed, axe 0); the two warnings of DL-950 (a checkpoint that matches the current state, an
  * automatic one, both for one row with the current-state sentence first); the safe button and Escape sending nothing; a wrong password (announced under the field, emptied, focus on it); the right one (the row gone, the
- * notice with focus saying what is true: removed from the live database, backup copies made before now still hold it); Busy; Locked with the whole line; and the Lead, who is refused (403) on the route.
+ * notice with focus saying what is true: removed from the live database, backup copies made before now still hold it); Busy; Locked with the whole line; a checkpoint that is gone (404: the dialog closes and the page
+ * warns, with focus); a lost answer (the dialog stays and says it is not known); and the Lead, who is refused (403) on the route.
  *
  * **The reads and the writes are answered by the test, never stored**: the three projects share one database, a real permanent delete would remove a checkpoint every other spec sees, and wrong passwords would count
  * against the one Admin's step-up for every other spec. The real delete, the order of the refusals, the audit entry, the throttle and the races are `tests/integration/config/checkpoints-purge.test.ts` and
@@ -43,6 +44,7 @@ const WRONG_PASSWORD = problem(422, 'STEP_UP_FAILED', 'That password is not corr
 // The server's own sentence (the step-up service's constant), so the locked dialog is checked against the words the portal really sends.
 const LOCKED = problem(429, 'STEP_UP_LOCKED', STEP_UP_LOCKED_MESSAGE);
 const BUSY = problem(409, 'CHECKPOINT_BUSY', 'This checkpoint is in use by another change. Try again.');
+const NOT_FOUND = problem(404, 'CHECKPOINT_NOT_FOUND', 'That checkpoint is not in Deleted checkpoints.');
 const DELETED: Answer = { status: 204, body: undefined };
 const LIST: Answer = { status: 200, body: { checkpoints: ROWS } };
 const AFTER_PURGE: Answer = { status: 200, body: { checkpoints: ROWS.slice(1) } };
@@ -54,7 +56,7 @@ const fulfil = (route: Parameters<Parameters<Page['route']>[1]>[0], answer: Answ
       : { status: answer.status, contentType: answer.status < 300 ? 'application/json' : 'application/problem+json', body: JSON.stringify(answer.body) },
   );
 
-/** What the test's server has done so far: the list is the full one until a permanent delete has been answered with a 204, and the shorter one after it. */
+/** What the test's server has done so far: the list is the full one until a permanent delete has been answered with a 204 (or a 404: the row is gone already), and the shorter one after it. */
 interface World {
   purged: boolean;
 }
@@ -72,8 +74,8 @@ async function answerList(page: Page, world: World = { purged: false }): Promise
 }
 
 /**
- * Answers the permanent delete (`DELETE /config/checkpoints/deleted/{id}`) in turn, the last answer repeating, and marks the world purged **before** it answers a 204, so the list the page reads after the answer is
- * the shorter one. Returns the method, path and body of each request.
+ * Answers the permanent delete (`DELETE /config/checkpoints/deleted/{id}`) in turn, the last answer repeating, and marks the world purged **before** it answers a 204 or a 404, so the list the page reads after the
+ * answer is the shorter one. Returns the method, path and body of each request.
  */
 async function answerPurge(page: Page, answers: ReadonlyArray<Answer>, world: World = { purged: false }): Promise<{ readonly sent: Array<{ readonly method: string; readonly path: string; readonly body: unknown }> }> {
   const sent: Array<{ method: string; path: string; body: unknown }> = [];
@@ -81,7 +83,7 @@ async function answerPurge(page: Page, answers: ReadonlyArray<Answer>, world: Wo
     if (route.request().method() !== 'DELETE') return route.fallback();
     sent.push({ method: route.request().method(), path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() });
     const answer = answers[Math.min(sent.length, answers.length) - 1] ?? { status: 500, body: {} };
-    if (answer.status === 204) world.purged = true;
+    if (answer.status === 204 || answer.status === 404) world.purged = true;
     return fulfil(route, answer);
   });
   return { sent };
@@ -261,6 +263,40 @@ test.describe('the Admin', () => {
     await expect(dialog.getByLabel('Your password')).toBeDisabled();
     await expect(dialog.getByRole('button', { name: 'Delete permanently', exact: true })).toBeDisabled();
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('the Admin, when the permanent delete cannot finish', () => {
+  test.use({ storageState: ADMIN_STATE });
+
+  test('a checkpoint that is no longer in Deleted checkpoints (404) closes the dialog with a warning above the list, which is read again and takes focus', async ({ page }) => {
+    const world = await answerList(page);
+    await answerPurge(page, [NOT_FOUND], world);
+    await openDeleted(page);
+    const dialog = await openPurge(page, 'Before price review');
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const notice = page.getByRole('alert').filter({ hasText: 'Checkpoint "Before price review" is no longer in Deleted checkpoints.' });
+    await expect(notice).toContainText('It may already have been restored, or removed, in another window. The list is up to date.');
+    await expect(notice).toBeFocused();
+    await expect(purgeButton(page, 'Before price review')).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(ROWS.length - 1);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('a lost answer says in the dialog that it is not known whether the checkpoint was deleted permanently, and where to look', async ({ page }) => {
+    await answerList(page);
+    await page.route('**/api/v1/config/checkpoints/deleted/*', (route) => (route.request().method() === 'DELETE' ? route.abort('failed') : route.fallback()));
+    await openDeleted(page);
+    const dialog = await openPurge(page, 'Before price review');
+    await dialog.getByLabel('Your password').fill(RIGHT);
+    await dialog.getByRole('button', { name: 'Delete permanently', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('The portal did not answer.');
+    await expect(dialog.getByRole('alert')).toContainText('It is not known whether the checkpoint was deleted permanently. Look at Deleted checkpoints and the list before you try again.');
+    await expect(dialog.getByLabel('Your password')).toHaveCount(0);
+    await expect(dialog.getByText('Nothing was changed')).toHaveCount(0);
   });
 });
 

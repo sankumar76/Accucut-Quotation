@@ -7,8 +7,8 @@ import { restoreLockedLine } from './checkpoint-restore';
 
 /**
  * What the Restore dialog of Deleted checkpoints shows after each answer of the server (CR-03, AQP-678; mock-up SCR-21 states `restorepwerr`, `restorelocked`, `restorebusy`), as pure rules so they can be tested
- * without a browser. Nothing here decides anything the server has not: it only chooses what to show for what the server said. `stale` is true when the list behind the dialog is out of date or the restore may have
- * gone through, so the screen reads it again.
+ * without a browser. Nothing here decides anything the server has not: it only chooses what to show for what the server said. `stale` is true when the restore may have gone through, so the list behind the dialog
+ * may be out of date and the screen reads it again. A checkpoint that is gone (404) is not a state of the dialog: the dialog closes and the page says it (AQP-690, as Delete on the checkpoints page does).
  */
 
 export type RestorePhase =
@@ -19,7 +19,7 @@ export type RestorePhase =
   | { readonly kind: 'locked'; readonly message: string }
   /** Another change holds the checkpoint (409): the dialog stays open and the Admin tries again in a moment. */
   | { readonly kind: 'busy' }
-  /** A refusal that a repeat cannot cure (the checkpoint is no longer deleted, or any other refusal): the server's sentence. */
+  /** A refusal that a repeat cannot cure, other than a checkpoint that is gone: the server's sentence. */
   | { readonly kind: 'stopped'; readonly message: string }
   | { readonly kind: 'unconfirmed' };
 
@@ -30,8 +30,8 @@ export interface Unchanged {
   readonly stale: boolean;
 }
 
-export type RestoreChange = { readonly restored: RestoredCheckpoint } | Unchanged;
-export type PurgeChange = { readonly purged: Purged } | Unchanged;
+export type RestoreChange = { readonly restored: RestoredCheckpoint } | { readonly gone: true } | Unchanged;
+export type PurgeChange = { readonly purged: Purged } | { readonly gone: true } | Unchanged;
 
 /** After `POST /config/checkpoints/deleted/{id}/restore`. */
 export function phaseAfterRestore(outcome: Outcome<RestoredCheckpoint>): RestoreChange {
@@ -45,11 +45,14 @@ export function phaseAfterPurge(outcome: Outcome<Purged>): PurgeChange {
   return unchangedAfter(outcome);
 }
 
-function unchangedAfter(outcome: Exclude<Outcome<unknown>, { readonly status: 'ok' }>): Unchanged {
+const NOT_FOUND = 404;
+
+function unchangedAfter(outcome: Exclude<Outcome<unknown>, { readonly status: 'ok' }>): { readonly gone: true } | Unchanged {
   if (outcome.status === 'failed') return { phase: { kind: 'unconfirmed' }, passwordError: null, stale: true };
   if (outcome.code === STEP_UP_FAILED_CODE) return { phase: { kind: 'confirm' }, passwordError: stepUpFailedLine(outcome.title), stale: false };
   if (outcome.code === STEP_UP_LOCKED_CODE) return { phase: { kind: 'locked', message: restoreLockedLine(outcome.title) }, passwordError: null, stale: false };
   if (outcome.code === CHECKPOINT_BUSY_CODE) return { phase: { kind: 'busy' }, passwordError: null, stale: false };
-  // A checkpoint that is gone from Deleted checkpoints (restored or removed in another window): the list is out of date.
-  return { phase: { kind: 'stopped', message: outcome.title }, passwordError: null, stale: outcome.code === CHECKPOINT_NOT_FOUND_CODE || outcome.httpStatus === 404 };
+  // A checkpoint that is gone from Deleted checkpoints (restored or removed in another window).
+  if (outcome.code === CHECKPOINT_NOT_FOUND_CODE || outcome.httpStatus === NOT_FOUND) return { gone: true };
+  return { phase: { kind: 'stopped', message: outcome.title }, passwordError: null, stale: false };
 }
