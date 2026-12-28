@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createMasterRevertRepository } from '@/server/repositories/master-revert-repository';
 import { createRevertPreviewRepository, type RevertPreviewRepository } from '@/server/repositories/revert-preview-repository';
 
 import { approvedEstimateOf, calculatedEstimateOf, openApprovedWorld, type ApprovedWorld } from '../../support/approved-world';
@@ -169,6 +170,8 @@ describe('AQP-689: the material counts with many removed materials', () => {
   /** The parts of one large estimate: with one look at every part for every material, ${MANY} materials pass the statement time limit. */
   const PARTS = 500;
   const manyIds = (...used: ReadonlyArray<string>): string[] => [...Array.from({ length: MANY }, unusedId), ...used];
+  /** The revert's old count turned each part to text once, so only far more materials than a configuration holds made it pass the limit. */
+  const FAR_TOO_MANY = 20_000;
 
   /** A part for each entry: its inputs hold the entry's text under field E. Siblings, inserted in one statement. */
   async function addParts(estimateId: string, stored: ReadonlyArray<string>): Promise<void> {
@@ -199,6 +202,27 @@ describe('AQP-689: the material counts with many removed materials', () => {
 
     expect(counts.openByMaterial).toEqual(new Map([[first, 2], [second, 1]]));
     expect(counts.locked).toBe(2);
+    expect(milliseconds, `${milliseconds.toFixed(0)} ms`).toBeLessThan(5_000);
+  }, 120_000);
+
+  it(`the revert's count gives the same open estimates for each material, and no locked one, among ${String(FAR_TOO_MANY)} materials nobody uses, within seconds at ${String(PARTS * 2)} open parts`, async () => {
+    const [first, second, elsewhere] = [unusedId(), unusedId(), unusedId()];
+    const draft = await world.db.addEstimate({ status: 'DRAFT', engineer: true });
+    await addParts(draft, [first, first.toUpperCase(), second, ...repeated(elsewhere, PARTS - 3)]);
+    const prepared = await world.db.addEstimate({ status: 'PREPARED', engineer: true });
+    await addParts(prepared, [first, `see ${second}`, ...repeated(elsewhere, PARTS - 2)]);
+    // Approved and Quoted estimates are not the revert's refusal.
+    await plantLockedEstimate(world.db, { status: 'APPROVED', materialIds: [first, second] });
+    await plantLockedEstimate(world.db, { status: 'QUOTED', materialIds: [first] });
+    const asked = [...Array.from({ length: FAR_TOO_MANY }, unusedId), first, second.toUpperCase(), second];
+    const revert = createMasterRevertRepository(world.db.prisma);
+
+    const started = performance.now();
+    const counts = await world.db.transactions.run((tx) => revert.countOpenEstimatesByMaterial(asked, tx));
+    const milliseconds = performance.now() - started;
+
+    expect(counts).toEqual(new Map([[first, 2], [second, 1]]));
+    expect((await use(asked)).openByMaterial).toEqual(counts);
     expect(milliseconds, `${milliseconds.toFixed(0)} ms`).toBeLessThan(5_000);
   }, 120_000);
 
