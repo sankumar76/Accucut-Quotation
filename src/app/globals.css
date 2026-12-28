@@ -341,6 +341,16 @@
     scroll-margin-top: calc(-1 * var(--sticky-top, calc(var(--topbar-h) + var(--s-2))));
   }
 
+  /*
+   * The side navigation (from 1024 px) starts under the top bar and no other bar is over it, but the page's scroll padding holds for the whole width of the window. With a second top bar (the section strip) the padding
+   * reaches past the first link, so focus onto it scrolled the page 6 px at each visit (DEF-236, AQP-663). While the focus is in the aside the page has no scroll padding, and it is back before the browser scrolls for
+   * the next control outside it. Not a negative margin on the links: the aside scrolls by itself on a low window, and the margin would count there too and leave a link cut off.
+   */
+  html:has(aside[data-on-dark]:focus-within) {
+    scroll-padding-top: 0;
+    scroll-padding-bottom: 0;
+  }
+
   body {
     background: var(--bg);
     color: var(--ink);
