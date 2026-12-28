@@ -43,6 +43,12 @@ const KEY_SCREENS = [
 /** Measured and reported, not asserted. */
 const REPORTED_PAGES = [{ path: '/about', role: 'ADMIN' }];
 
+/**
+ * A further reading taken when LHCI_VOLUME names it, after the data has been topped up (`seed-lighthouse-data.ts --top-up-customers`): the customer list with 2,000 customers, as one import file can make it
+ * (DEF-248). Reported, never asserted, because NFR-011 plans for 500.
+ */
+const VOLUME_PAGES = { 'customers-2000': [{ path: '/masters/customers', role: 'ADMIN' }] };
+
 function escapeRegExp(text) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -53,7 +59,7 @@ function chromePathFrom(env) {
   return require('@playwright/test').chromium.executablePath();
 }
 
-function buildConfig({ profile, baseUrl, keyScreens, reportedPages, env }) {
+function buildConfig({ profile, baseUrl, keyScreens, reportedPages, env, folder = profile }) {
   const throttling = PROFILES[profile];
   if (throttling === undefined) throw new Error(`LHCI_PROFILE must be one of: ${Object.keys(PROFILES).join(', ')}`);
   const origin = baseUrl.replace(/\/+$/, '');
@@ -78,7 +84,7 @@ function buildConfig({ profile, baseUrl, keyScreens, reportedPages, env }) {
         disableStorageReset: true,
       },
     },
-    upload: { target: 'filesystem', outputDir: `lighthouse-reports/${profile}` },
+    upload: { target: 'filesystem', outputDir: `lighthouse-reports/${folder}` },
   };
 
   if (profile === 'wifi' && keyScreens.length > 0) {
@@ -95,11 +101,17 @@ function buildConfig({ profile, baseUrl, keyScreens, reportedPages, env }) {
   return { ci };
 }
 
+/** The pages of the run that LHCI_VOLUME asks for, or the usual ones. */
+function pagesFor(volume) {
+  if (volume === undefined || volume === '') return { keyScreens: KEY_SCREENS, reportedPages: REPORTED_PAGES };
+  if (!Object.hasOwn(VOLUME_PAGES, volume)) throw new Error(`LHCI_VOLUME must be one of: ${Object.keys(VOLUME_PAGES).join(', ')}`);
+  return { keyScreens: [], reportedPages: VOLUME_PAGES[volume], folder: volume };
+}
+
 const config = buildConfig({
   profile: process.env.LHCI_PROFILE || 'wifi',
   baseUrl: process.env.LHCI_BASE_URL || DEFAULT_BASE_URL,
-  keyScreens: KEY_SCREENS,
-  reportedPages: REPORTED_PAGES,
+  ...pagesFor(process.env.LHCI_VOLUME),
   env: process.env,
 });
 

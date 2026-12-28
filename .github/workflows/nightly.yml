@@ -3,7 +3,8 @@
 #   lighthouse   The Lighthouse reference run on a GitHub-hosted ubuntu-24.04 runner: the production build served by
 #                `next start` with invented data at the NFR-011 planning volume (scripts/seed-lighthouse-data.ts: 500
 #                customers, 300 tasks, two estimates of 500 parts), the five key screens and `/` measured signed in on the
-#                Wi-Fi profile (pass or fail on the key screens) and on the Slow 4G profile (report only), 5 runs each. The reports are
+#                Wi-Fi profile (pass or fail on the key screens) and on the Slow 4G profile (report only), 5 runs each; then the customer list alone with
+#                2,000 customers (report only, DEF-248). The reports are
 #                kept as an artefact for 30 days and the summary table (LCP, TBT, benchmarkIndex, Chromium version) goes
 #                in the job summary. Nothing is uploaded to a public server.
 #   capacity     The load, capacity and volume run of NFR-010 and NFR-011 (STORY-10.09, test strategy 8.2): the production build
@@ -253,12 +254,23 @@ jobs:
           LHCI_PROFILE: slow4g
         run: npx lhci autorun --config=lighthouserc.cjs
 
+      # The customer list once more with 2,000 customers, as one import file can make it (DEF-248): reported, never asserted, because NFR-011 plans for 500. After the profiles above, so they are read at the planning volume.
+      - name: Top up to 2,000 customers for the volume reading of the customer list
+        if: ${{ !cancelled() }}
+        run: node --conditions=react-server --import tsx scripts/seed-lighthouse-data.ts --top-up-customers
+
+      - name: Lighthouse, customer list at 2,000 customers (report only)
+        if: ${{ !cancelled() }}
+        env:
+          LHCI_VOLUME: customers-2000
+        run: npx lhci autorun --config=lighthouserc.cjs
+
       # The first baseline run records the median benchmarkIndex as B0 (set the repository variable LIGHTHOUSE_B0 to it).
       - name: Summary (LCP, TBT, benchmarkIndex, Chromium version)
         if: ${{ !cancelled() }}
         env:
           LIGHTHOUSE_B0: ${{ vars.LIGHTHOUSE_B0 }}
-        run: npx tsx scripts/summarise-lighthouse.ts --wifi lighthouse-reports/wifi --slow4g lighthouse-reports/slow4g
+        run: npx tsx scripts/summarise-lighthouse.ts --wifi lighthouse-reports/wifi --slow4g lighthouse-reports/slow4g --customers-2000 lighthouse-reports/customers-2000
 
       - name: Keep the reports for 30 days
         if: ${{ !cancelled() }}

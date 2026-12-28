@@ -37,7 +37,7 @@ interface Loaded {
   readonly REPORTED_PAGES: ReadonlyArray<Screen>;
 }
 
-const SETTINGS = ['LHCI_PROFILE', 'LHCI_BASE_URL', 'LHCI_CHROME_PATH'] as const;
+const SETTINGS = ['LHCI_PROFILE', 'LHCI_BASE_URL', 'LHCI_CHROME_PATH', 'LHCI_VOLUME'] as const;
 
 /** Loads the file afresh with the given settings in the environment (and no others), as `lhci` does. */
 function load(environment: Partial<Record<(typeof SETTINGS)[number], string>> = {}): Loaded {
@@ -103,6 +103,28 @@ describe('the Slow 4G profile (report only)', () => {
 
   it('writes its reports to its own folder', () => {
     expect(ci.upload).toEqual({ target: 'filesystem', outputDir: 'lighthouse-reports/slow4g' });
+  });
+});
+
+describe('the volume reading of the customer list (DEF-248; report only)', () => {
+  const { ci } = load({ LHCI_VOLUME: 'customers-2000', LHCI_BASE_URL: 'http://localhost:3999' });
+
+  it('measures the customer list alone, with the settings of the Wi-Fi profile', () => {
+    expect(ci.collect.url).toEqual(['http://localhost:3999/masters/customers']);
+    expect(ci.collect.settings).toEqual(load().ci.collect.settings);
+    expect(ci.collect.numberOfRuns).toBe(5);
+  });
+
+  it('asserts nothing, because the planning volume of NFR-011 is 500 customers', () => {
+    expect(ci.assert).toBeUndefined();
+  });
+
+  it('writes its reports to a folder of its own, so the planning-volume reports stay', () => {
+    expect(ci.upload).toEqual({ target: 'filesystem', outputDir: 'lighthouse-reports/customers-2000' });
+  });
+
+  it('refuses a volume it does not know', () => {
+    expect(() => load({ LHCI_VOLUME: 'customers-9' })).toThrow('LHCI_VOLUME');
   });
 });
 

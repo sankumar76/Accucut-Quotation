@@ -164,6 +164,18 @@ describe('AC-7: the Lighthouse run', () => {
     expect(WORKFLOW.indexOf('Make the planning-volume data')).toBeLessThan(WORKFLOW.indexOf('Lighthouse, Wi-Fi profile'));
   });
 
+  it('DEF-248: after the two profiles it tops the data up to 2,000 customers and reads the customer list again, even if an earlier profile failed, and reports it in the summary', () => {
+    const topUp = stepNamed('Top up to 2,000 customers');
+    expect(topUp).toContain('node --conditions=react-server --import tsx scripts/seed-lighthouse-data.ts --top-up-customers');
+    const volume = stepNamed('Lighthouse, customer list at 2,000 customers');
+    expect(volume).toContain('LHCI_VOLUME: customers-2000');
+    expect(volume).toContain('npx lhci autorun --config=lighthouserc.cjs');
+    for (const step of [topUp, volume]) expect(step).toContain('if: ${{ !cancelled() }}');
+    expect(WORKFLOW.indexOf('Lighthouse, Slow 4G profile')).toBeLessThan(WORKFLOW.indexOf('Top up to 2,000 customers'));
+    expect(WORKFLOW.indexOf('Top up to 2,000 customers')).toBeLessThan(WORKFLOW.indexOf('Lighthouse, customer list at 2,000 customers'));
+    expect(stepNamed('Summary (LCP, TBT, benchmarkIndex, Chromium version)')).toContain('--customers-2000 lighthouse-reports/customers-2000');
+  });
+
   it('keeps the reports for 30 days, writes the summary, and uploads nothing to a public server', () => {
     const keep = stepNamed('Keep the reports');
     expect(keep).toContain('retention-days: 30');
