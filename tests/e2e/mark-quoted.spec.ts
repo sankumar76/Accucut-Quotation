@@ -1,10 +1,12 @@
-import { expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 import { approvedEstimate } from './support/approved-estimate';
-import { useFreshAddress } from './support/auth';
+import { useFreshAddress, useFreshAddress as setFreshAddress } from './support/auth';
 import { signInAs } from './support/calculated-estimate';
 import { expectNoAxeViolations, horizontalOverflow, isDesktopProject, TOUCH_TARGET, waitUntilHydrated } from './support/design-system';
 import { ignoreEstimate, markQuotedThroughTheApi, readQuote } from './support/quoted';
+import { ignoreThroughTheApi } from './support/sent-back';
+import { DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
 
 /**
@@ -275,6 +277,47 @@ test.describe('AC-3: a second press', () => {
     await expect(dialog).toHaveCount(0);
     await expect(markButton(page)).toHaveCount(0);
     expect(await readQuote(owner.id)).toMatchObject({ status: 'QUOTED', quotedBy: lead.id, entries: 1 });
+  });
+});
+
+/** The same Lead ignores the estimate in a browser context of its own (another window), so the page under test and its open dialog stay as they are. The context is closed afterwards. */
+async function ignoredBeside(browser: Browser, lead: Parameters<typeof signInAs>[1], estimateId: string): Promise<void> {
+  const context = await browser.newContext({ baseURL: DEVELOPMENT_URL, storageState: { cookies: [], origins: [] } });
+  try {
+    await setFreshAddress(context);
+    const beside = await context.newPage();
+    await signInAs(beside, lead);
+    expect(await ignoreThroughTheApi(beside, estimateId), "the Lead's Ignore in the other window").toBe(200);
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * DEF-171 (AQP-537; WCAG 2.2 SC 2.4.3 Focus Order; review QLT-02): the estimate is ignored in another window while the Mark as quoted dialog is open. The press is refused (409, the server's sentence stays in the dialog);
+ * closing the dialog draws the page again with no action bar and no button, and focus goes to the Ignored notice, which says what is true now, and not to the page body. The first Tab press then lands inside `main`,
+ * not on the skip link.
+ */
+test.describe('DEF-171: where focus goes when the estimate was ignored in another window while the dialog was open', () => {
+  test('the press is refused, and when the dialog is closed focus goes to the Ignored notice and the first Tab goes on inside main', async ({ page, browser }, testInfo) => {
+    const { code, owner, lead } = await openedApproved(page, testInfo);
+    const dialog = await openDialog(page, code);
+    await ignoredBeside(browser, lead, owner.id);
+    await submitOf(dialog).click();
+    await expect(dialog.locator('#mark-quoted-alert')).toBeVisible();
+
+    await notYetOf(dialog).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(markButton(page)).toHaveCount(0);
+    const ignored = page.locator('#review-ignored-notice');
+    await expect(ignored).toBeFocused();
+    await page.keyboard.press('Tab');
+    const where = await page.evaluate(() => {
+      const active = document.activeElement;
+      return { skipLink: active?.matches('a[href="#main"]') ?? false, inMain: active?.closest('main#main') != null };
+    });
+    expect(where).toEqual({ skipLink: false, inMain: true });
+    expect(await readQuote(owner.id)).toMatchObject({ status: 'APPROVED', quotedBy: null, quotedAtSet: false, entries: 0 });
   });
 });
 

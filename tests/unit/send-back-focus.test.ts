@@ -3,17 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APPROVED_NOTICE_ID } from '@/components/features/estimate-approve/approve-ids';
 import { IGNORED_NOTICE_ID } from '@/components/features/estimate-ignore/ignore-ids';
 import { QUOTED_NOTICE_ID } from '@/components/features/estimate-quote/mark-quoted-ids';
-import { sendBackFocusTarget } from '@/components/features/estimate-unlock/unlock-button';
-import { CLEARED_NOTICE_ID, SEND_BACK_NOTICE_IDS, UNLOCKED_NOTICE_ID } from '@/components/features/estimate-unlock/unlock-ids';
+import { CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID } from '@/components/features/estimate-unlock/unlock-ids';
+import { REDRAW_NOTICE_IDS, focusTargetAfterRemoval, sendBackFocusTarget } from '@/components/shared/redraw-focus';
 
 /**
  * DEF-168 (AQP-534, WCAG 2.2 SC 2.4.3): where keyboard focus goes when the Send back button leaves the page, whatever the redraw drew. The rule is the ux-expert's: the FIRST element that exists, in this order:
  * Ignored, Quoted, Approved, "The total is cleared ...", Unlocked, and then the page's `h1`. The lookup is written here without a browser: a stand-in document holds the ids that "are drawn". The behaviour in a browser
  * (the dialog, the redraw, the first Tab press, the lost answer) is `tests/e2e/estimate-send-back.spec.ts`. Every name is invented.
  */
-
-// The button reads the router, which a plain module load has not.
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 const HEADING = { tag: 'h1' };
 
@@ -29,7 +26,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('the ids of the notices', () => {
   it('holds the literals of the lookup equal to the constants of the folders that own them, in the order of the rule', () => {
-    expect(SEND_BACK_NOTICE_IDS).toEqual([IGNORED_NOTICE_ID, QUOTED_NOTICE_ID, APPROVED_NOTICE_ID, CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID]);
+    expect(REDRAW_NOTICE_IDS).toEqual([IGNORED_NOTICE_ID, QUOTED_NOTICE_ID, APPROVED_NOTICE_ID, CLEARED_NOTICE_ID, UNLOCKED_NOTICE_ID]);
   });
 
   it('names the new notice of cleared figures, and the five of the rule are five different places', () => {
@@ -71,5 +68,22 @@ describe('sendBackFocusTarget: the first notice that exists, then the heading', 
   it('is null, and never the button, when not even a heading is drawn', () => {
     drawn([], null);
     expect(sendBackFocusTarget()).toBeNull();
+  });
+});
+
+describe('focusTargetAfterRemoval (DEF-171): the own target if drawn, else the order, else the heading', () => {
+  it('goes to the own target even when a notice of the order is drawn above it in the rule', () => {
+    drawn(['review-cancelled-notice', IGNORED_NOTICE_ID]);
+    expect(focusTargetAfterRemoval('review-cancelled-notice')).toEqual({ id: 'review-cancelled-notice' });
+  });
+
+  it('goes down the order when the own target is not drawn', () => {
+    drawn([APPROVED_NOTICE_ID, UNLOCKED_NOTICE_ID]);
+    expect(focusTargetAfterRemoval('review-cancelled-notice')).toEqual({ id: APPROVED_NOTICE_ID });
+  });
+
+  it('goes to the heading when neither is drawn', () => {
+    drawn([]);
+    expect(focusTargetAfterRemoval('review-cancelled-notice')).toBe(HEADING);
   });
 });
