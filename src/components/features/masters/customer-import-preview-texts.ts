@@ -25,8 +25,6 @@ export const BACK_TO_CUSTOMERS = 'Back to customers';
 export const CANCEL_IMPORT = 'Cancel import';
 export const SUMMARY_TITLE = 'Check these before you confirm.';
 export const HOW_READ_TITLE = 'How your file was read';
-export const SHOW_MORE = 'Show 50 more';
-export const PAGE_SIZE = 50;
 export const CLEAR_FILTER = 'Show only rows that clear or remove data';
 /** Beside the box when it is disabled: no row of To update loses data. */
 export const NO_ROW_LOSES_DATA = 'No row here clears or removes data.';
@@ -206,7 +204,6 @@ export function howReadLines(howRead: CustomerImportPreview['howRead']): Readonl
 export const fileLine = (name: string, size: string): string => `File ${name} ${size}. The preview is kept for 30 minutes.`;
 
 export const showingText = (shown: number, total: number): string => `Showing ${shown} of ${total} rows.`;
-export const moreShownText = (count: number): string => `${count} more rows shown`;
 
 /** The labels of the importable fields in a diff, as the headings of the file name them. */
 export const FIELD_LABEL: Readonly<Record<ImportField, string>> = {

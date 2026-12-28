@@ -7,6 +7,7 @@ import Link from 'next/link';
 
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
+import { Paged } from '@/components/shared/paged';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -32,12 +33,10 @@ import {
   NO_ROW_LOSES_DATA,
   NOTHING_TEXT,
   NOTHING_TITLE,
-  PAGE_SIZE,
   PANEL_HEADING,
   PANEL_LINE,
   PREVIEW_HEADING,
   RATES_FOOT,
-  SHOW_MORE,
   SPELLING_FOOT,
   SUMMARY_TITLE,
   TAB_LABEL,
@@ -47,7 +46,6 @@ import {
   firstTab,
   howReadLines,
   losesData,
-  moreShownText,
   nothingToImport,
   reasonSentence,
   showingText,
@@ -73,40 +71,6 @@ type Row<K extends ImportPreviewRow['kind']> = Extract<ImportPreviewRow, { kind:
 const EMPTY_CELL = <span className="text-ink-2">Empty</span>;
 const NOT_ENTERED = <span className="text-ink-2">Not entered</span>;
 export const valueOf = (value: string | null): ReactNode => (value === null || value === '' ? EMPTY_CELL : <span className="[overflow-wrap:anywhere]">{value}</span>);
-
-/** A list of rows in pages of 50: "Show 50 more" shows the next page and tells a screen reader how many rows came. */
-function Paged<T>({ items, children, label }: { readonly items: ReadonlyArray<T>; readonly children: (shown: ReadonlyArray<T>) => ReactNode; readonly label: string }) {
-  const [count, setCount] = useState(PAGE_SIZE);
-  const [announced, setAnnounced] = useState('');
-  const shown = items.slice(0, count);
-  const rest = items.length - shown.length;
-  return (
-    <>
-      {children(shown)}
-      {rest > 0 ? (
-        <div className="flex flex-wrap items-center gap-s-3">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              const next = Math.min(PAGE_SIZE, rest);
-              setCount(count + PAGE_SIZE);
-              setAnnounced(moreShownText(next));
-            }}
-          >
-            {SHOW_MORE}
-            <span className="sr-only"> rows of {label}</span>
-          </Button>
-          <span className="text-label text-ink-2">
-            Showing {shown.length} of {items.length}.
-          </span>
-        </div>
-      ) : null}
-      <p role="status" className="sr-only">
-        {announced}
-      </p>
-    </>
-  );
-}
 
 function WarningNote({ row, warning }: { readonly row: Exclude<ImportPreviewRow, Row<'problem'>>; readonly warning: ImportWarning }) {
   return (

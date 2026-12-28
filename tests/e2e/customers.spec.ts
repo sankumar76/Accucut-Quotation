@@ -130,7 +130,7 @@ async function saveAndAwaitRefresh(page: Page, customer: MadeCustomer, press: (b
 test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
   test('a customer is a row (a card on a phone) with its name as the one link, every phone number, an Edit pencil named for it and a Delete button; no sideways scroll, axe 0 violations, targets of 44 px', async ({ page }, testInfo) => {
     const { name, id } = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0101', '+99 555 0102', '+99 555 0103'] });
-    await openCustomers(page);
+    await openCustomers(page, name);
     await expect(page.getByLabel('Search')).toBeVisible();
     const row = rowOf(page, name);
     await expect(row).toContainText(name);
@@ -156,18 +156,18 @@ test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
 
   test('a click on the row opens the customer read-only; the pencil opens it in edit mode; a double click that selects text opens nothing', async ({ page }, testInfo) => {
     const customer = await makeCustomerWith(page, newCustomerName(testInfo), { phones: ['+99 555 0104'] });
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await rowOf(page, customer.name).getByRole('button', { name: `Edit ${customer.name}` }).click();
     await expect(saveButton(page)).toBeVisible();
     // `?edit=1` is an instruction to open the form: the page takes it off the address once it is open (ux-spec 0.51).
     await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
 
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await rowOf(page, customer.name).getByText('+99 555 0104').dblclick();
     await afterOneFrame(page);
     await expect(page).toHaveURL(/\/masters\/customers$/);
 
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await rowOf(page, customer.name).getByText('+99 555 0104').click();
     await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
     await expect(page.getByRole('button', { name: EDIT })).toBeVisible();
@@ -175,7 +175,7 @@ test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
 
   test('Delete on a row opens only its own dialog: the address stays the list and nothing else opens (SQR-09)', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await rowOf(page, customer.name).getByRole('button', { name: `Delete ${customer.name}` }).click();
     const dialog = page.getByRole('alertdialog', { name: `Delete ${customer.name}?` });
     await expect(dialog).toBeVisible();
@@ -189,7 +189,7 @@ test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
 
   test('the customer page on its way (SQR-08): after 300 ms the list is replaced by the Loading state with a hidden "Loading customer", then the page arrives', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -211,7 +211,7 @@ test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
 
   test('the name link is the way in by keyboard: Enter on it opens the customer', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await rowOf(page, customer.name).getByRole('link', { name: customer.name }).focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/masters/customers/${customer.id}$`));
@@ -229,8 +229,43 @@ test.describe('the list (AC-1, AC-8; CR-04 AC-2)', () => {
 
   test('a customer with no phone number says Not entered', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await expect(rowOf(page, customer.name)).toContainText(NOT_ENTERED);
+  });
+});
+
+test.describe('the list draws 50 customers at a time (DEF-248)', () => {
+  test('the first 50 and "Show 50 more"; the search covers the whole list and starts again at 50; axe 0 violations and no sideways scroll', async ({ page }, testInfo) => {
+    // 51 customers are made one after another before the list is read.
+    test.slow();
+    // A shared start makes these 51 the ones a search finds, whatever else the database holds. The numbers are zero-padded so that the list's order by name is the order they are made in.
+    const start = newCustomerName(testInfo);
+    const names = Array.from({ length: 51 }, (_, index) => `${start}-${String(index + 1).padStart(2, '0')}`);
+    for (const name of names) await makeCustomer(page, name);
+    const last = names[50] ?? '';
+
+    await openCustomers(page, start);
+    const rows = page.locator('[data-item-id]:visible');
+    await expect(rows).toHaveCount(50);
+    await expect(page.getByText('Showing 50 of 51.')).toBeVisible();
+    await expect(rowOf(page, last)).toHaveCount(0);
+    const more = page.getByRole('button', { name: 'Show 50 more rows of customers' });
+    expect((await more.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(TOUCH_TARGET);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+
+    await more.click();
+    await expect(rows).toHaveCount(51);
+    await expect(rowOf(page, last)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '1 more rows shown' })).toBeAttached();
+    await expect(more).toHaveCount(0);
+
+    // A customer past the first 50 is found by the search, and clearing back to the shared start draws 50 again.
+    await page.getByLabel('Search').fill(last);
+    await expect(rows).toHaveCount(1);
+    await expect(rowOf(page, last)).toBeVisible();
+    await page.getByLabel('Search').fill(start);
+    await expect(rows).toHaveCount(50);
   });
 });
 
@@ -261,7 +296,7 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
     await expect(page.getByRole('status').filter({ hasText: `${name} was added.` }).locator('xpath=..')).toBeFocused();
     await expect(page.getByRole('heading', { name: 'Phone numbers (2)' })).toBeVisible();
 
-    await openCustomers(page);
+    await openCustomers(page, name);
     await expect(rowOf(page, name)).toContainText('+99 555 0111');
     await expect(rowOf(page, name)).toContainText('+99 555 0112');
   });
@@ -304,6 +339,7 @@ test.describe('the New customer page (CR-04 AC-1, AC-5, AC-6)', () => {
 
     await page.getByRole('link', { name: 'Cancel' }).click();
     await expect(page).toHaveURL(/\/masters\/customers$/);
+    await openCustomers(page, 'E2E-never-stored');
     await expect(rowOf(page, 'E2E-never-stored')).toHaveCount(0);
   });
 
@@ -714,7 +750,7 @@ test.describe('the edit mode (CR-04 AC-3, AC-5)', () => {
 
   /** The customer opened by the pencil of its row, as a person does: the router pushes the entry, with `?edit=1` on it. */
   async function openByPencil(page: Page, customer: MadeCustomer): Promise<void> {
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     await rowOf(page, customer.name).getByRole('button', { name: `Edit ${customer.name}` }).click();
     await waitUntilHydrated(page, 'main form', 'onSubmit');
     await expect(saveButton(page)).toBeVisible();

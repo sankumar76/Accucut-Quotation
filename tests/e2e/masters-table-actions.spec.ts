@@ -5,6 +5,7 @@ import { expect, type Locator, type Page, type TestInfo } from '@playwright/test
 import { createDisposableUser, E2E_ADMIN } from './support/auth';
 import { shortNameOf } from '../support/customer-short-name';
 
+import { searchCustomers } from './support/customers';
 import { expectNoAxeViolations, horizontalOverflow, waitUntilHydrated } from './support/design-system';
 import { ADMIN_STATE, DEVELOPMENT_URL } from './support/servers';
 import { test } from './support/test';
@@ -75,8 +76,8 @@ interface Screen {
   /** The Users screen only: more checks of what it has (three buttons a row, the own row, the Tab through the long-name row, axe). */
   readonly users?: true;
   readonly make: (page: Page, name: string) => Promise<void>;
-  /** Brings the table on screen when it is not on the page's first tab. */
-  readonly open?: (page: Page) => Promise<void>;
+  /** Brings the case's row on screen when it is not there on arrival: another tab, or a list that draws only its first rows. */
+  readonly open?: (page: Page, name: string) => Promise<void>;
 }
 
 const rowSelectorOf = (screen: Screen): string => screen.rowSelector ?? DEFAULT_ROW_SELECTOR;
@@ -141,6 +142,8 @@ const SCREENS: ReadonlyArray<Screen> = [
     title: 'Customers',
     region: 'Customers, scrollable',
     nameLink: true,
+    // The list draws 50 customers at a time (DEF-248) and the database holds more, so this case's customer is searched for.
+    open: searchCustomers,
     // The ten phone numbers a customer can have (CR-04 AC-2): the row is as tall as it gets, and the Actions column still holds its width.
     make: (page, name) => post(page, '/api/v1/customers', { name, shortName: shortNameOf(name), phones: Array.from({ length: 10 }, (_, index) => `+99 555 01${String(index).padStart(2, '0')}`) }),
   },
@@ -220,7 +223,7 @@ async function openScreen(
   await expect(page.getByRole('heading', { level: 1, name: screen.title })).toBeVisible();
   // Customers: Add customer is a link (CR-04), so the rows' own buttons are what shows the list is live.
   await waitUntilHydrated(page, screen.nameLink === true ? 'main [data-item-id] button[data-action="edit"]' : 'main button[data-action="add"]');
-  await screen.open?.(page);
+  await screen.open?.(page, name);
 
   const region = page.getByRole('region', { name: screen.region });
   await expect(region).toBeVisible();
