@@ -19,7 +19,9 @@ import { clientFor, type Transaction } from './transaction';
  *   - `countEstimatesUsingMaterials` reads the parts of the estimates once, for the materials the revert removes, and gives two counts from that one pass: the **open** estimates (Draft or Prepared) that use each material,
  *     which is the revert's refusal (a) and what `countOpenEstimatesByMaterial` of the revert's repository gives for it; and the **Approved and Quoted** estimates (both carry a live approval and both can be unlocked,
  *     `state-machine.ts`) that use any of them, which is the preview's `lockedBlocked`. A part uses a material when its inputs hold the ID as a quoted lower-case JSON string, the text reading of Unlock's
- *     `MATERIAL_DELETED` check (`estimate-repository.ts`, `lockMaterialsInUse`) and of the revert's own scan, without a lock. One pass, because the scan of every part is the larger cost at the planning ceiling.
+ *     `MATERIAL_DELETED` check (`estimate-repository.ts`, `lockMaterialsInUse`) and of the revert's own scan, without a lock. One pass, because the scan of every part is the larger cost at the planning ceiling,
+ *     and one that does not grow with the number of materials (AQP-689, PRF-01): each part's text is turned to lower case and cut at its quotation marks **once**, and the pieces are looked up in the set of IDs. A
+ *     piece between two marks equals an ID exactly when the text holds that ID between quotation marks.
  *
  * **Counts only**: no estimate code, name, figure or snapshot value is selected, returned or logged (NFR-002, NFR-036). The ignored layer is not a status (ADR-019), so an ignored Draft is still open, as in the delete guards.
  * Class Restricted: the statements read calculations and the parts of estimates, so this file is on the Engineer import-rule block list. Every caller must check the role first.
@@ -50,7 +52,8 @@ export interface RevertPreviewRepository {
 }
 
 const OPEN_COUNT_ROWS = z.array(z.strictObject({ status: z.enum(['DRAFT', 'PREPARED']), count: z.number().int().nonnegative() }));
-const MATERIAL_USE_ROWS = z.array(z.strictObject({ id: z.string(), status: z.enum(['DRAFT', 'PREPARED', 'APPROVED', 'QUOTED']), estimateId: z.string() }));
+/** One row for each removed material an open estimate uses (`id`), and one with no `id` for the locked estimates that use any of them. */
+const MATERIAL_USE_ROWS = z.array(z.strictObject({ id: z.string().nullable(), estimates: z.number().int().nonnegative() }));
 
 /** The keys of the snapshot's `exchangeRates` object (`usd`, `eur`) for the currencies of the master snapshot (`USD`, `EUR`). Any other currency is none of a calculation's keys and matches nothing. */
 function snapshotCurrencyKeys(currencies: ReadonlySet<string>): ReadonlyArray<string> {
@@ -127,24 +130,30 @@ export function createRevertPreviewRepository(db: PrismaClient): RevertPreviewRe
     countEstimatesUsingMaterials(removedMaterialIds, tx) {
       if (removedMaterialIds.length === 0) return Promise.resolve({ openByMaterial: new Map(), locked: 0 });
       return withDatabaseErrors(async () => {
-        // The estimates first, so only the parts of the four statuses are read: `position` and not a regular expression over every UUID-shaped string of a part, which cost about 5 ms a part here (a part holds some 30):
-        // 26 s for the 5,000 parts of ten locked estimates, against a statement timeout of 10 s.
+        // Only the parts of the four statuses are read, and each once: `lower` and `string_to_table` are arguments of the lateral call, so they run once a part, and `= ANY` looks each piece up in a hash of the
+        // IDs. Not one `position` for each (part, material) pair (20 s for 35 materials over 17,500 parts, past the 10 s statement limit), and not a regular expression over each part's UUIDs (5 ms a part).
         const rows = MATERIAL_USE_ROWS.parse(
           await clientFor(db, tx).$queryRaw`
-            SELECT DISTINCT lower(removed.id) AS "id", e.status::text AS "status", e.id::text AS "estimateId"
-            FROM estimates e
-            JOIN estimate_nodes n ON n.estimate_id = e.id
-            CROSS JOIN jsonb_array_elements_text(${JSON.stringify(removedMaterialIds.map((id) => id.toLowerCase()))}::jsonb) AS removed(id)
-            WHERE e.status IN ('DRAFT', 'PREPARED', 'APPROVED', 'QUOTED')
-              AND position('"' || lower(removed.id) || '"' IN lower(n.inputs::text)) > 0`,
+            WITH used AS (
+              SELECT piece.id AS id, e.id AS estimate_id, e.status IN ('DRAFT', 'PREPARED') AS open
+              FROM estimates e
+              JOIN estimate_nodes n ON n.estimate_id = e.id
+              CROSS JOIN LATERAL string_to_table(lower(n.inputs::text), '"') AS piece(id)
+              WHERE e.status IN ('DRAFT', 'PREPARED', 'APPROVED', 'QUOTED')
+                AND piece.id = ANY(${removedMaterialIds.map((id) => id.toLowerCase())}::text[])
+              GROUP BY piece.id, e.id
+            )
+            SELECT u.id AS "id", count(*)::int AS "estimates" FROM used u WHERE u.open GROUP BY u.id
+            UNION ALL
+            SELECT NULL AS "id", count(DISTINCT u.estimate_id)::int AS "estimates" FROM used u WHERE NOT u.open`,
         );
         const openByMaterial = new Map<string, number>();
-        const locked = new Set<string>();
+        let locked = 0;
         for (const row of rows) {
-          if (row.status === 'DRAFT' || row.status === 'PREPARED') openByMaterial.set(row.id, (openByMaterial.get(row.id) ?? 0) + 1);
-          else locked.add(row.estimateId);
+          if (row.id === null) locked = row.estimates;
+          else openByMaterial.set(row.id, row.estimates);
         }
-        return { openByMaterial, locked: locked.size };
+        return { openByMaterial, locked };
       });
     },
   };

@@ -285,19 +285,17 @@ export function createMasterRevertRepository(db: PrismaClient): MasterRevertRepo
     countOpenEstimatesByMaterial(materialIds, tx) {
       if (materialIds.length === 0) return Promise.resolve(new Map());
       return withDatabaseErrors(async () => {
-        // The IDs as one JSON parameter; `position` finds each one's quoted, lower-case text in a part's inputs, the form PostgreSQL prints a JSON string in (a UUID holds nothing special to the search).
-        // One pass: the parts of the open estimates are read and turned into lower-case text once each (not once for every material asked about), and every material is looked for in that text.
+        // A part uses a material when its inputs hold the ID as a quoted, lower-case JSON string, the form PostgreSQL prints one in. Each part of the open estimates is turned to lower case and cut at its quotation
+        // marks **once**, and `= ANY` looks each piece up in a hash of the IDs: a piece between two marks equals an ID exactly when the text holds that ID between quotation marks. Not one search for each
+        // (part, material) pair, which grows with the materials removed (AQP-689). The preview's count (`revert-preview-repository.ts`) reads the parts the same way.
         const rows = await clientFor(db, tx).$queryRaw`
-          WITH parts AS MATERIALIZED (
-            SELECT n.estimate_id AS estimate_id, lower(n.inputs::text) AS text
-            FROM estimates e
-            JOIN estimate_nodes n ON n.estimate_id = e.id
-            WHERE e.status IN ('DRAFT', 'PREPARED')
-          )
-          SELECT m.id AS "id", count(DISTINCT p.estimate_id)::int AS "openEstimates"
-          FROM jsonb_array_elements_text(${JSON.stringify(materialIds.map((id) => id.toLowerCase()))}::jsonb) AS m(id)
-          JOIN parts p ON position('"' || m.id || '"' IN p.text) > 0
-          GROUP BY m.id`;
+          SELECT piece.id AS "id", count(DISTINCT e.id)::int AS "openEstimates"
+          FROM estimates e
+          JOIN estimate_nodes n ON n.estimate_id = e.id
+          CROSS JOIN LATERAL string_to_table(lower(n.inputs::text), '"') AS piece(id)
+          WHERE e.status IN ('DRAFT', 'PREPARED')
+            AND piece.id = ANY(${materialIds.map((id) => id.toLowerCase())}::text[])
+          GROUP BY piece.id`;
         return new Map(OPEN_ESTIMATE_COUNT_ROWS.parse(rows).map((row) => [row.id, row.openEstimates]));
       });
     },
