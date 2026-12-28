@@ -6,9 +6,11 @@
  * in `lhci assert`), but it exits 1 when a folder holds no report or a page ended on another page (a sign-in that did not
  * take). B0 comes from `LIGHTHOUSE_B0`, a repository variable that is not a secret.
  *
- * Usage: npx tsx scripts/summarise-lighthouse.ts --wifi <folder> --slow4g <folder>
+ * With `--customers-2000 <folder>` it also prints the reading of the customer list at 2,000 customers (DEF-248); a folder that is not there is said in one line, so the other tables are still printed.
+ *
+ * Usage: npx tsx scripts/summarise-lighthouse.ts --wifi <folder> --slow4g <folder> [--customers-2000 <folder>]
  */
-import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -41,22 +43,35 @@ function readRuns(folder: string): RunFigures[] {
   return runs;
 }
 
+const VOLUME_TITLE = 'Customer list at 2,000 customers';
+
+/** The reading at 2,000 customers, when its folder is asked for: its table, or the line that says it was not taken. */
+function volumeReading(args: ReadonlyArray<string>, b0: number | undefined): { readonly text: string; readonly redirected: ReadonlyArray<string> } | undefined {
+  if (!args.includes('--customers-2000')) return undefined;
+  const folder = option(args, '--customers-2000');
+  if (!existsSync(folder)) return { text: `${VOLUME_TITLE}: not measured (no report folder).`, redirected: [] };
+  const summary = summariseProfile(readRuns(folder));
+  return { text: profileMarkdown(`${VOLUME_TITLE}, Wi-Fi settings (report only)`, summary, b0), redirected: redirectedPages(summary) };
+}
+
 function run(): number {
   const args = process.argv.slice(2);
   const b0 = parseBaseline(process.env['LIGHTHOUSE_B0']);
   const wifi = summariseProfile(readRuns(option(args, '--wifi')));
   const slow = summariseProfile(readRuns(option(args, '--slow4g')));
+  const volume = volumeReading(args, b0);
   const sections = [
     '### Lighthouse reference run (NFR-009)',
     profileMarkdown('Wi-Fi profile (pass or fail)', wifi, b0),
     profileMarkdown('Slow 4G profile (report only)', slow, b0),
+    ...(volume === undefined ? [] : [volume.text]),
   ];
   const text = `${sections.join('\n\n')}\n`;
   process.stdout.write(text);
   const summaryFile = process.env['GITHUB_STEP_SUMMARY'];
   if (summaryFile !== undefined && summaryFile !== '') appendFileSync(summaryFile, text);
   // A page that redirected was not the page measured (a sign-in that did not take): its figures are wrong, so the run fails.
-  const redirected = [...redirectedPages(wifi), ...redirectedPages(slow)];
+  const redirected = [...redirectedPages(wifi), ...redirectedPages(slow), ...(volume?.redirected ?? [])];
   if (redirected.length > 0) process.stderr.write(`Pages that ended on another page, so their figures are not their own: ${redirected.join(', ')}\n`);
   return redirected.length === 0 ? 0 : 1;
 }

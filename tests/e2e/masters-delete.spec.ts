@@ -34,7 +34,7 @@ async function putOnADraftEstimate(page: Page, customer: MadeCustomer, testInfo:
 test.describe('AC-1, AC-7: a customer no estimate uses is deleted after a confirmation', () => {
   test('the Delete button is named for the customer; the dialog keeps focus on the safe choice; Keep sends nothing; Delete removes the row, says so, and leaves the options', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 
     const trigger = deleteButton(page, customer.name);
@@ -72,7 +72,7 @@ test.describe('AC-1, AC-7: a customer no estimate uses is deleted after a confir
 
   test('Escape closes the dialog with nothing sent and focus back on the button', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
     const trigger = deleteButton(page, customer.name);
     await trigger.click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
@@ -88,7 +88,7 @@ test.describe('AC-2, AC-7: a customer on a Draft estimate is refused, and the es
   test('the confirmation turns into "cannot be deleted yet" with the estimate\'s code as a link and its status, Close is the only button, and the customer stays', async ({ page }, testInfo) => {
     const customer = await makeCustomer(page, newCustomerName(testInfo));
     const code = await putOnADraftEstimate(page, customer, testInfo);
-    await openCustomers(page);
+    await openCustomers(page, customer.name);
 
     const trigger = deleteButton(page, customer.name);
     await trigger.click();

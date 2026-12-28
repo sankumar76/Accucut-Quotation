@@ -10,6 +10,12 @@ export const PROCESS_ITEM_TOTAL = 50;
 export const SEED_PROCESS_ITEM_COUNT = 15;
 export const MATERIAL_COUNT = 200;
 
+/** The Customers list is also read at this many customers, report only: one import file can add that many (NFR-038; DEF-248). */
+export const CUSTOMER_VOLUME_COUNT = 2_000;
+/** Two of these phone numbers and an e-mail address on this reserved domain are given to each customer, so a row of the measured list is as heavy as a real one. */
+export const INVENTED_PHONES: ReadonlyArray<string> = Array.from({ length: 10 }, (_, index) => `+99 555 01${60 + index}`);
+export const CUSTOMER_EMAIL_DOMAIN = 'example.test';
+
 /** PRD NFR-011: fewer than 50 users. One Lead who assigns, this many Engineers who own the queue's tasks, and the Admin and the measurement Engineer made apart. */
 export const QUEUE_ENGINEER_COUNT = 25;
 /** The tasks the queue and the assign screen read, spread over those Engineers. Not a stated figure: about 12 a person is a busy quarter for a small estimating team. */

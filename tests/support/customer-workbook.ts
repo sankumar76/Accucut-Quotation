@@ -63,6 +63,8 @@ export interface WorkbookOptions {
   readonly otherSheets?: ReadonlyArray<string>;
   /** Rows of the sheet that are written with no cell at all, as blank spaced rows. `[3]` leaves the third data row empty. */
   readonly emptyRows?: ReadonlyArray<number>;
+  /** Merged ranges of the customer sheet (`['E3:F3']`), made after the values are written, as a person merges cells: the first cell's value is what stays. */
+  readonly merges?: ReadonlyArray<string>;
 }
 
 const HEADER_FILL = 'FF4A7085';
@@ -174,6 +176,7 @@ export async function buildCustomerWorkbook(rows: ReadonlyArray<InventedRow>, op
       });
     });
     if (options.styled !== false) styleSheet(sheet, placed.length, rows.length + 1);
+    for (const range of options.merges ?? []) sheet.mergeCells(range);
   }
   const buffer = await workbook.xlsx.writeBuffer();
   const bytes = new Uint8Array(buffer.byteLength);

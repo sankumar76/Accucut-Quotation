@@ -30,9 +30,9 @@ interface Result {
 const passedThrough = (): Record<string, string> =>
   Object.fromEntries(['PATH', 'Path', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE'].flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name]]])));
 
-function summarise(wifi: string, slow: string): Promise<Result> {
+function summarise(wifi: string, slow: string, extra: ReadonlyArray<string> = []): Promise<Result> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/summarise-lighthouse.ts', '--wifi', wifi, '--slow4g', slow], {
+    const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/summarise-lighthouse.ts', '--wifi', wifi, '--slow4g', slow, ...extra], {
       cwd: ROOT,
       env: { NODE_ENV: 'test', ...passedThrough() },
     });
@@ -48,6 +48,8 @@ let scratch: string;
 let healthy: Result;
 let signedOut: Result;
 let empty: Result;
+let volume: Result;
+let noVolume: Result;
 
 function folder(name: string, files: Record<string, string>): string {
   const directory = join(scratch, name);
@@ -68,6 +70,8 @@ beforeAll(async () => {
   healthy = await summarise(folder('wifi-ok', good()), folder('slow-ok', good()));
   signedOut = await summarise(folder('wifi-out', { 'localhost-_-2026-11-04_21-39-50.report.json': report('/', '/sign-in', 900) }), folder('slow-out', good()));
   empty = await summarise(folder('wifi-empty', { 'manifest.json': '[]' }), folder('slow-empty', good()));
+  volume = await summarise(join(scratch, 'wifi-ok'), join(scratch, 'slow-ok'), ['--customers-2000', folder('volume-ok', { 'localhost-_-2026-11-04_21-39-50.report.json': report('/masters/customers', '/masters/customers', 1_500) })]);
+  noVolume = await summarise(join(scratch, 'wifi-ok'), join(scratch, 'slow-ok'), ['--customers-2000', join(scratch, 'volume-missing')]);
 });
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -85,6 +89,18 @@ describe('scripts/summarise-lighthouse.ts', () => {
     expect(signedOut.code).toBe(1);
     expect(signedOut.output).toContain('NOT THIS PAGE: ended on /sign-in');
     expect(signedOut.output).toContain('/ (ended on /sign-in)');
+  });
+
+  it('prints the reading of the customer list at 2,000 customers when it is given its folder (DEF-248)', () => {
+    expect(volume.code).toBe(0);
+    expect(volume.output).toContain('Customer list at 2,000 customers, Wi-Fi settings (report only)');
+    expect(volume.output).toContain('| /masters/customers | 1 | 1500 | 100 |  |');
+  });
+
+  it('says the 2,000-customer reading was not taken, and keeps the other tables, when its folder is missing', () => {
+    expect(noVolume.code).toBe(0);
+    expect(noVolume.output).toContain('Customer list at 2,000 customers: not measured');
+    expect(noVolume.output).toContain('| / | 3 | 2000 | 100 |  |');
   });
 
   it('fails, rather than print an empty table, when a folder holds no report', () => {

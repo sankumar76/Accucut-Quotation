@@ -7,6 +7,7 @@ import Link from 'next/link';
 
 import { Icon } from '@/components/shared/icon';
 import { Notice } from '@/components/shared/notice';
+import { Paged } from '@/components/shared/paged';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,11 +19,10 @@ import type { CustomerImportPreview, ImportPreviewRow, ImportWarning } from '@/l
 
 import { barSummary, IMPORT_BUTTON_ID, importButtonText, NOTHING_TO_WRITE, OUT_OF_DATE_BAR, PREVIEW_AGAIN, TICK_TO_CONTINUE, tickBoxText } from './customer-import-confirm-texts';
 import { CustomerImportDownloadCard } from './customer-import-download-card';
-import { CHOOSE_ANOTHER_FILE } from './customer-import-texts';
+import { BACK_TO_CUSTOMERS, CHOOSE_ANOTHER_FILE } from './customer-import-texts';
 import type { ConfirmState } from './use-customer-import';
 import {
   ACTIONS_REGION,
-  BACK_TO_CUSTOMERS,
   CANCEL_IMPORT,
   CLEAR_FILTER,
   EMPTY_PANEL,
@@ -32,12 +32,10 @@ import {
   NO_ROW_LOSES_DATA,
   NOTHING_TEXT,
   NOTHING_TITLE,
-  PAGE_SIZE,
   PANEL_HEADING,
   PANEL_LINE,
   PREVIEW_HEADING,
   RATES_FOOT,
-  SHOW_MORE,
   SPELLING_FOOT,
   SUMMARY_TITLE,
   TAB_LABEL,
@@ -47,7 +45,6 @@ import {
   firstTab,
   howReadLines,
   losesData,
-  moreShownText,
   nothingToImport,
   reasonSentence,
   showingText,
@@ -73,40 +70,6 @@ type Row<K extends ImportPreviewRow['kind']> = Extract<ImportPreviewRow, { kind:
 const EMPTY_CELL = <span className="text-ink-2">Empty</span>;
 const NOT_ENTERED = <span className="text-ink-2">Not entered</span>;
 export const valueOf = (value: string | null): ReactNode => (value === null || value === '' ? EMPTY_CELL : <span className="[overflow-wrap:anywhere]">{value}</span>);
-
-/** A list of rows in pages of 50: "Show 50 more" shows the next page and tells a screen reader how many rows came. */
-function Paged<T>({ items, children, label }: { readonly items: ReadonlyArray<T>; readonly children: (shown: ReadonlyArray<T>) => ReactNode; readonly label: string }) {
-  const [count, setCount] = useState(PAGE_SIZE);
-  const [announced, setAnnounced] = useState('');
-  const shown = items.slice(0, count);
-  const rest = items.length - shown.length;
-  return (
-    <>
-      {children(shown)}
-      {rest > 0 ? (
-        <div className="flex flex-wrap items-center gap-s-3">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              const next = Math.min(PAGE_SIZE, rest);
-              setCount(count + PAGE_SIZE);
-              setAnnounced(moreShownText(next));
-            }}
-          >
-            {SHOW_MORE}
-            <span className="sr-only"> rows of {label}</span>
-          </Button>
-          <span className="text-label text-ink-2">
-            Showing {shown.length} of {items.length}.
-          </span>
-        </div>
-      ) : null}
-      <p role="status" className="sr-only">
-        {announced}
-      </p>
-    </>
-  );
-}
 
 function WarningNote({ row, warning }: { readonly row: Exclude<ImportPreviewRow, Row<'problem'>>; readonly warning: ImportWarning }) {
   return (
@@ -634,6 +597,9 @@ function NoChangeTable({ rows }: { readonly rows: ReadonlyArray<Row<'noChange'>>
   );
 }
 
+/** The preview's paging control calls what it pages "rows" (ux-spec UXA-10). */
+const ROW_NOUN = { one: 'row', many: 'rows' } as const;
+
 /** One tab's panel. Exported for the tests: the "No change" panel is never the first tab (a file with no change at all is the Nothing to import state), so only a direct render reaches it. */
 export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly rows: ReadonlyArray<ImportPreviewRow> }) {
   const filterId = useId();
@@ -671,9 +637,9 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
           </span>
         </div>
       ) : null}
-      {tab === 'add' ? <Paged items={adds} label="rows to add">{(shown) => <TableAndCards table={<AddTable rows={shown} />} cards={<AddCards rows={shown} />} />}</Paged> : null}
+      {tab === 'add' ? <Paged items={adds} noun={ROW_NOUN} of="rows to add">{(shown) => <TableAndCards table={<AddTable rows={shown} />} cards={<AddCards rows={shown} />} />}</Paged> : null}
       {tab === 'update' || tab === 'restore' ? (
-        <Paged key={String(onlyClears)} items={visibleChanges} label={PANEL_HEADING[tab].toLowerCase()}>
+        <Paged key={String(onlyClears)} items={visibleChanges} noun={ROW_NOUN} of={PANEL_HEADING[tab].toLowerCase()}>
           {(shown) => (
             <div className="flex flex-col gap-s-3">
               {shown.map((row) => (
@@ -683,9 +649,9 @@ export function PreviewPanel({ tab, rows }: { readonly tab: PreviewTab; readonly
           )}
         </Paged>
       ) : null}
-      {tab === 'problems' ? <Paged items={problems} label="problem rows">{(shown) => <TableAndCards table={<ProblemTable rows={shown} />} cards={<ProblemCards rows={shown} />} />}</Paged> : null}
-      {tab === 'warnings' ? <Paged items={warned} label="warnings">{(shown) => <TableAndCards table={<WarningTable rows={shown} />} cards={<WarningCards rows={shown} />} />}</Paged> : null}
-      {tab === 'noChange' ? <Paged items={quiet} label="rows with no change">{(shown) => <NoChangeTable rows={shown} />}</Paged> : null}
+      {tab === 'problems' ? <Paged items={problems} noun={ROW_NOUN} of="problem rows">{(shown) => <TableAndCards table={<ProblemTable rows={shown} />} cards={<ProblemCards rows={shown} />} />}</Paged> : null}
+      {tab === 'warnings' ? <Paged items={warned} noun={ROW_NOUN} of="warnings">{(shown) => <TableAndCards table={<WarningTable rows={shown} />} cards={<WarningCards rows={shown} />} />}</Paged> : null}
+      {tab === 'noChange' ? <Paged items={quiet} noun={ROW_NOUN} of="rows with no change">{(shown) => <NoChangeTable rows={shown} />}</Paged> : null}
       {rows.length === 0 ? <p>{EMPTY_PANEL[tab]}</p> : null}
     </section>
   );

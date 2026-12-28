@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { MouseEvent } from 'react';
 
 import { Icon } from '@/components/shared/icon';
+import { Paged } from '@/components/shared/paged';
 import { Button } from '@/components/ui/button';
 import { Table, TableActionsCell, TableActionsHead, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/cn';
@@ -32,7 +33,7 @@ import { BREAK_LONG_NAMES } from './master-texts';
  * hidden below 1024 px because the same value is on the customer's page), and a card for each customer below it. CR-04 (SCR-12 "Row, keyboard and tablet"): the
  * name is the one link in the row; a click anywhere else on the row opens the customer's page (a pointer shortcut that adds no tab stop, and opens nothing after a
  * drag that selected text); the pencil, named `Edit <customer name>`, opens it in edit mode, and the pencil and the bin stop the click from reaching the row. The
- * Phone column lists every number, one per line. It decides nothing: it draws the customers it is given.
+ * Phone column lists every number, one per line. It decides nothing: it draws the customers it is given, 50 at a time.
  */
 
 export interface CustomerListProps {
@@ -45,6 +46,9 @@ export interface CustomerListProps {
   readonly pendingOpener: Opener | null;
   readonly onDelete: (item: CustomerSummaryRow, button: HTMLButtonElement, byKeyboard: boolean) => void;
 }
+
+/** What the paging control calls the rows of this list (ux-spec 0.94, SCR-12 "Paging"). */
+const CUSTOMER_NOUN = { one: 'customer', many: 'customers' } as const;
 
 /** The Rates cell and line: how many differ, or that none does. Text, not colour alone. */
 function RatesText({ differ }: { readonly differ: number }) {
@@ -200,15 +204,20 @@ function CustomerCards(props: CustomerListProps) {
   );
 }
 
+/** Both layouts draw the same 50 customers, then 50 more for each press of "Show 50 more" (DEF-248): the whole list is in the page's data, so the search still covers all of it. */
 export function CustomerList(props: CustomerListProps) {
   return (
-    <>
-      <div className="hidden md:block">
-        <CustomerTable {...props} />
-      </div>
-      <div className="md:hidden">
-        <CustomerCards {...props} />
-      </div>
-    </>
+    <Paged items={props.items} noun={CUSTOMER_NOUN} countsWithNoun footerClassName="border-t border-border px-s-4 py-s-3 md:px-s-5">
+      {(shown) => (
+        <>
+          <div className="hidden md:block">
+            <CustomerTable {...props} items={shown} />
+          </div>
+          <div className="md:hidden">
+            <CustomerCards {...props} items={shown} />
+          </div>
+        </>
+      )}
+    </Paged>
   );
 }
