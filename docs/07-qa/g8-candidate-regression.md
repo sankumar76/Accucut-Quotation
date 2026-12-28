@@ -1,8 +1,8 @@
 # G8 candidate: regression checklist and DL session sheet
 
-Prepared by qa-engineer, 2026-12-28, before the candidate exists. **Nothing below is a result.**
+Prepared by qa-engineer, 2026-12-28. The candidate was named the same day and the screen words and test names were checked against it. **No run or hand check below has a result yet.**
 
-**Candidate:** `<candidate commit>` = the `master` head after AQP-689 (merged, `7c49b989`), AQP-693 (#1239) and AQP-690 have all merged. At the time of writing neither #1239 nor AQP-690 was merged: check the words and test names marked [AQP-693] and [AQP-690] against the candidate before use.
+**Candidate:** `c6b8a60c` (full SHA `c6b8a60c2c0eb76dde256859dc29f895fa3a98bc`): `master` after #1238 (AQP-689), #1239 (AQP-693), #1241 and #1242 (AQP-690).
 
 **Master's rule:** DL-992. C1 to C3 are its points (1) to (3), C8 is points (4) and (6), and Part 2 is point (5).
 
@@ -15,7 +15,7 @@ Prepared by qa-engineer, 2026-12-28, before the candidate exists. **Nothing belo
 | Check | Evidence that counts |
 |---|---|
 | Full 40-digit SHA recorded | `git ls-remote origin refs/heads/master` at the time of naming |
-| Only the expected changes | `git diff --stat 9ba739b0 <candidate> -- src prisma tests scripts .github`: DEF-244, AQP-693 and AQP-690 files only. `prisma` empty. Anything else is added to this checklist first |
+| Only the expected changes | `git diff --stat 9ba739b0 c6b8a60c -- src prisma tests scripts .github`: DEF-244, AQP-693 and AQP-690 files only. `prisma` empty. Anything else is added to this checklist first |
 
 ### C1. CI on the candidate (workflow **CI**, event `push`, head = the candidate)
 
@@ -37,7 +37,7 @@ A green re-run does not remove a first-attempt failure: record both.
 
 ### C2. One Nightly on the candidate
 
-Start: `gh workflow run nightly.yml --ref master` while the `master` head is the candidate. If a documents-only commit has merged since, the run counts when `git diff --stat <candidate> <run head>` shows documents only. A newer Nightly on `master` (also the scheduled one) cancels a running one.
+Start: `gh workflow run nightly.yml --ref master` while the `master` head is the candidate. If a documents-only commit has merged since, the run counts when `git diff --stat c6b8a60c <run head>` shows documents only. A newer Nightly on `master` (also the scheduled one) cancels a running one.
 
 | Job | What to read | Pass |
 |---|---|---|
@@ -52,7 +52,7 @@ Start: `gh workflow run nightly.yml --ref master` while the `master` head is the
 
 ### C3. NFR-033 on the candidate (the orchestrator triggers it)
 
-`gh workflow run nfr033-perf.yml -f ref=<candidate commit> -f record_head=<candidate commit>` (leave `dry_run` off).
+`gh workflow run nfr033-perf.yml -f ref=<full SHA> -f record_head=<full SHA>`, with the full SHA from the top (leave `dry_run` off).
 
 | What to read (job `NFR-033 revert and preview speed check`, job summary and log) | Pass |
 |---|---|
@@ -70,7 +70,7 @@ A MISS fails. A VOID or "not started" is no reading: record it and start again. 
 |---|---|---|
 | Counts unchanged | `tests/integration/config/revert-preview-estimate-counts.test.ts` and `checkpoint-revert-preview.test.ts` | ticked, 15 and 14 tests or more, none skipped |
 | Many removed materials | `checkpoint-revert-preview-volume.test.ts` and `checkpoint-revert-masters.test.ts` | ticked, 4 and 44 tests or more, none skipped |
-| Tests only added to | `git diff 9ba739b0 <candidate> -- tests/integration/config tests/perf` | no removed lines (true at `7c49b989`) |
+| Tests only added to | `git diff 9ba739b0 c6b8a60c -- tests/integration/config tests/perf` | no removed lines (checked on `c6b8a60c`: true) |
 | Speed | C3, the two "101 materials removed" lines | within limits |
 
 All four hold: DEF-244 is verified. The limit of this evidence: the speed is measured at 101 removed materials; the larger cases (1,000 in the preview, 20,000 in the revert count) are only shown not to time out, by the integration tests.
@@ -79,7 +79,7 @@ All four hold: DEF-244 is verified. The limit of this evidence: the speed is mea
 
 | Check | Evidence that counts | Pass |
 |---|---|---|
-| The A1:B1 case is in the candidate | `git show <candidate>:tests/unit/read-customer-workbook.test.ts`: "refuses a merge across the heading row that starts in S.No and hides the Customer Code heading" expects `merged('A1:B1')` | present |
+| The A1:B1 case is in the candidate | `git show c6b8a60c:tests/unit/read-customer-workbook.test.ts`: "refuses a merge across the heading row that starts in S.No and hides the Customer Code heading" expects `merged('A1:B1')` | present |
 | The A1:A3 case is in the candidate | same file: the row "only down S.No from the heading row", `A1:A3`, under "reads a workbook with a merge %s as it reads it without" | present |
 | Both ran | `Stages 1 to 11b` log, the line for `tests/unit/read-customer-workbook.test.ts` | ticked, no failed or skipped |
 | Paging and result-not-shown | same log: `tests/unit/customer-list-paging.test.ts`, `paged.test.ts`, `customer-import-result-not-shown.test.ts` | ticked, none skipped |
@@ -94,13 +94,13 @@ All four hold: DEF-244 is verified. The limit of this evidence: the speed is mea
 |---|---|---|
 | Page description | candidate `checkpoints-texts.ts`: "Save the configuration (fields and formulas) and the master data under a name, and go back to them later. Checkpoints never touch estimate data." | exact |
 | Card term | candidate `checkpoints-screen.tsx`: `Configuration version` | exact |
-| Gone checkpoint (Restore, and Delete permanently) | dialog closes; page warning `Checkpoint "<name>" is no longer in Deleted checkpoints.` and `It may already have been restored, or removed, in another window. The list is up to date.` | a passing test for **both** actions |
-| Browser tab title and the unconfirmed-save words (DEF-250, folded into AQP-690) | tab title `Checkpoints` and the SCR-21 words for a save with no answer, against the candidate's source and ux-spec SCR-21 | match |
-| "No answer" states | unit tests only (hard to reach by hand) | pass |
-| Tests ran | `config-checkpoints-screen.test.ts`, `config-deleted-checkpoints-screen.test.ts`, `config-purge-checkpoint-screen.test.ts`; `checkpoints.spec.ts` at three widths | ticked, none skipped |
+| Gone checkpoint (Restore, and Delete permanently) | dialog closes; warning above the list `Checkpoint "<name>" is no longer in Deleted checkpoints.` and `It may already have been restored, or removed, in another window. The list is up to date.` Tests: `config-deleted-checkpoints-gone.test.ts` (both actions); E2E `checkpoints-deleted.spec.ts` and `checkpoints-purge.spec.ts`, "a checkpoint that is no longer in Deleted checkpoints (404) closes the dialog ..." | both pass |
+| Browser tab title and a save with no answer (DEF-250) | tab `Checkpoints · Accucut RFQ Portal`; alert `The portal did not answer.` with `It is not known whether the checkpoint was saved. Look at the list before you try again.` E2E `checkpoints.spec.ts`, "DEF-250: the tab is named ..." | pass |
+| "No answer" on Restore and Delete permanently | `It is not known whether the checkpoint was restored.` (and `was deleted permanently.`) `Look at Deleted checkpoints and the list before you try again.` E2E "a lost answer says in the dialog ..." in `checkpoints-deleted.spec.ts` and `checkpoints-purge.spec.ts`; not by hand | pass |
+| Tests ran | `config-checkpoints-screen.test.ts`, `config-deleted-checkpoints-screen.test.ts`, `config-purge-checkpoint-screen.test.ts`, `config-deleted-checkpoints-gone.test.ts`; `checkpoints.spec.ts`, `checkpoints-deleted.spec.ts`, `checkpoints-purge.spec.ts` at three widths | ticked, none skipped |
 | Screen | DL steps 3 and 25a | pass |
 
-The page's meta description is not among the ruled words given to QA; compare it with ux-spec SCR-21 at the candidate.
+The page's meta description on `c6b8a60c` equals the one in the mock-up `SCR-21.html` (checked).
 
 ### C7. Defects and hand checks
 
@@ -122,11 +122,11 @@ The page's meta description is not among the ruled words given to QA; compare it
 
 | Item | Run or SHA | Result |
 |---|---|---|
-| C0 candidate | | |
-| C1 CI | | |
-| C1 Windows package | | |
-| C2 Nightly | | |
-| C3 NFR-033 | | |
+| C0 candidate | `c6b8a60c` | Pass (checked 2026-12-28): `prisma` unchanged; since `9ba739b0` only #1238, #1239 and #1242 change code |
+| C1 CI | run 52326147678 | |
+| C1 Windows package | run 52326147538 | |
+| C2 Nightly | run 52326201417 | |
+| C3 NFR-033 | run 52326207904 | |
 | C4 DEF-244 | | |
 | C5 AQP-693 | | |
 | C6 AQP-690 | | |
@@ -149,7 +149,7 @@ The page's meta description is not among the ruled words given to QA; compare it
 
 ### Step 1: check the version
 
-**1.** In the hosting dashboard, open the latest deployment of the hosted preview and read the **commit** it was built from. The About page always says "Version No: 1.0", so it cannot be used. It must be the G8 candidate: `<candidate commit>` (the orchestrator fills this in before sending). A later commit counts only if the orchestrator confirms that only documents differ. With any other commit, stop and tell the orchestrator. Do not send the site address.
+**1.** In the hosting dashboard, open the latest deployment of the hosted preview and read the **commit** it was built from. The About page always says "Version No: 1.0", so it cannot be used. It must be the G8 candidate: `c6b8a60c` (a dashboard may show only the first seven characters, `c6b8a60`). A later commit counts only if the orchestrator confirms that only documents differ. With any other commit, stop and tell the orchestrator. Do not send the site address.
 
 In the same deployment, open the **pre-deploy log**. You should see the line: **migrate-preflight: no other session holds a table lock; the migrations may start.** If it is not there, tell the orchestrator before you go on.
 
@@ -175,7 +175,7 @@ Finish all the steps, including the tidy-up.
    You should see: it is in the list.
 3. Open **Checkpoints**.
    You should see, under the page title: **Save the configuration (fields and formulas) and the master data under a name, and go back to them later. Checkpoints never touch estimate data.** [AQP-690]
-   The name on the browser tab starts with **Checkpoints**, without "and versions". [AQP-690]
+   The browser tab reads **Checkpoints · Accucut RFQ Portal** (a narrow tab cuts the end off; it must not say "and versions"). [AQP-690]
    In the Current configuration card you should see **Configuration version** [AQP-690]. Write that number (call it V): ______. Type **AT R2 Before** and press **Save checkpoint** (press **Save anyway** if asked).
    You should see: it is saved, marked **Current**, with no Revert button.
 4. Find an old checkpoint (saved before 27/12/2026, or **Original configuration**). Press **Revert** on it. **Do not type the password.**

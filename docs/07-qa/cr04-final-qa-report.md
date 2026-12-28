@@ -167,6 +167,8 @@ A row whose customer was added or changed by hand **in the 30 seconds before the
 
 **Do not start until the G8 candidate is deployed to the hosted preview; check the version first**
 
+**For the sitting, use `docs/07-qa/g8-candidate-regression.md`, Part 2.** It holds these steps with the screen words of the candidate, and new ones. This appendix is kept as the record.
+
 This runs in the same sitting as the R-2 and R-3 sheet, so the step numbers carry on from it. It can also be read on its own. Time: about 55 minutes on a computer, not counting the optional deleting in step 61.
 
 If you have already done steps 0 and 1 at the start of this sitting, go to **Before you start**.
@@ -183,7 +185,7 @@ You should see: a number of **14 or higher** (for example 16.4). If it is **lowe
 
 ### Step 1: check the version
 
-**1.** In the hosting dashboard, open the latest deployment of the hosted preview and read the **commit** it was built from. The About page always says "Version No: 1.0", so it cannot be used. It must be the G8 candidate: `<candidate commit>` (the orchestrator fills this in before sending). A later commit counts only if the orchestrator confirms that only documents differ. With any other commit, stop and tell the orchestrator. Do not send the site address.
+**1.** In the hosting dashboard, open the latest deployment of the hosted preview and read the **commit** it was built from. The About page always says "Version No: 1.0", so it cannot be used. It must be the G8 candidate: `c6b8a60c` (full SHA `c6b8a60c2c0eb76dde256859dc29f895fa3a98bc`). A later commit counts only if the orchestrator confirms that only documents differ. With any other commit, stop and tell the orchestrator. Do not send the site address.
 
 Commit you saw: ______   Date: ______
 

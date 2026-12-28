@@ -167,6 +167,8 @@ The flaky `estimate-review-tree-area.spec.ts:486` on 52206213748 is DEF-240, fix
 
 **Do not start until the G8 candidate is deployed to the hosted preview; check the version first**
 
+**For the sitting, use `docs/07-qa/g8-candidate-regression.md`, Part 2.** It holds these steps with the screen words of the candidate, and new ones. This appendix is kept as the record.
+
 The whole sitting uses one set of step numbers: step 0 (database version), step 1 (deployed version), R-2 (steps 2 to 14), R-3 (steps 15 to 25), then the CR-04 sheet (from step 26, in the CR-04 report).
 
 ### Step 0: the database version (do this first)
@@ -181,7 +183,7 @@ You should see: a number of **14 or higher** (for example 16.4). If it is **lowe
 
 ### Step 1: check the version
 
-**1.** In the hosting dashboard, open the latest deployment of the hosted preview and read the **commit** it was built from. The About page always says "Version No: 1.0", so it cannot be used. It must be the G8 candidate: `<candidate commit>` (the orchestrator fills this in before sending). A later commit counts only if the orchestrator confirms that only documents differ. With any other commit, stop and tell the orchestrator. Do not send the site address.
+**1.** In the hosting dashboard, open the latest deployment of the hosted preview and read the **commit** it was built from. The About page always says "Version No: 1.0", so it cannot be used. It must be the G8 candidate: `c6b8a60c` (full SHA `c6b8a60c2c0eb76dde256859dc29f895fa3a98bc`). A later commit counts only if the orchestrator confirms that only documents differ. With any other commit, stop and tell the orchestrator. Do not send the site address.
 
 Commit you saw: ______   Date: ______
 
