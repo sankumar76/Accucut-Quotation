@@ -5,6 +5,7 @@ import {
   leaveBody,
   ORIGIN_ADDED_BODY,
   originTitle,
+  PHONES_EDIT_HINT,
   phonesTitle,
   RECORD_FIELD_IDS,
   RECORD_LABELS,
@@ -33,6 +34,10 @@ describe('titles and sentences', () => {
   it('counts the numbers in the card title', () => {
     expect(phonesTitle(0)).toBe('Phone numbers (0)');
     expect(phonesTitle(2)).toBe('Phone numbers (2)');
+  });
+
+  it('says under the phone numbers card that nothing is saved until the customer is, as the mock-up SCR-27 does', () => {
+    expect(PHONES_EDIT_HINT).toBe('Up to 10 phone numbers. They are the Mobile column of your Excel list. Nothing is saved until you save the customer.');
   });
 
   it('names a number that goes away when the page is saved', () => {
