@@ -21,6 +21,7 @@ import { buildCustomerWorkbook, type InventedRow } from '../../support/customer-
 import { defined } from '../../support/defined';
 import { inProcessBuilder } from '../../support/in-process-builder';
 import { createLateFailingRunner } from '../../support/late-failure-runner';
+import { SEED_PROCESS_ITEMS } from '../../support/seed-config';
 
 import { openCustomerDefaults, resetCustomerTables } from './customers-support';
 
@@ -485,6 +486,25 @@ describe('a row is bound to the action the preview showed (ADR-023 12.2.8)', () 
     const before = await snapshot();
     await expect(confirm(previewed)).rejects.toMatchObject({ code: 'IMPORT_PREVIEW_CHANGED', httpStatus: 409 });
     expect(await snapshot()).toBe(before);
+  });
+});
+
+describe('the rates of an add are the defaults in force at the Confirm (ADR-023 decision 11.2, Verification "Rates of an add")', () => {
+  it('gives the new customer the new value when a default rate changes between the preview and the Confirm, with no 409, and its entry lists it', async () => {
+    const previewed = await previewOf([{ shortName: 'EXNEW', name: 'Example News Ltd' }]);
+    const item = defined(SEED_PROCESS_ITEMS[0]);
+    await db.mastersService.updateProcessItem(caller, item.id, { defaultValue: '41.37' });
+
+    const result = await confirm(previewed);
+
+    expect(result.applied).toMatchObject({ added: 1, skipped: 0 });
+    const created = await customerByCode('EXNEW');
+    const { rows: rate } = await db.owner.query<{ value: string }>('SELECT trim_scale(value)::text AS value FROM customer_rates WHERE customer_id = $1::uuid AND process_item_id = $2::uuid', [created.id, item.id]);
+    expect(rate).toEqual([{ value: '41.37' }]);
+    const defaults = (await db.owner.query<{ value: string }>('SELECT default_value::text AS value FROM process_items ORDER BY id')).rows.map((row) => row.value);
+    expect(await ratesOf(created.id)).toEqual(defaults);
+    const added = defined((await auditRows()).find((row) => row.event === 'master.created' && row.object_id === created.id));
+    expect(added.after).toMatchObject({ rates: expect.arrayContaining([expect.objectContaining({ processItemId: item.id, value: '41.37' })]) });
   });
 });
 
