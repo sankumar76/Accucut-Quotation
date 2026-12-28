@@ -2,7 +2,7 @@
 
 > **Draft for the CR-03 G8 recommendation.** One combined note for everything since Release 1 (the Release 1 G8 head,
 > `543cb520`): the customer master and Excel import (CR-04), checkpoints that include master data (CR-03), and the fixes
-> since. Written from the merge log `543cb520..b0872c12`, the final CR-04 QA report, PRD 6.7 and 6.8, ADR-022, the ux-spec, architecture 9.7.2, the two
+> since. Written from the merge log `543cb520..c6b8a60c`, the G8 candidate regression record, the final CR-04 QA report, PRD 6.7 and 6.8, ADR-022, the ux-spec, architecture 9.7.2, the two
 > migration files, `docs/project-state.md`, the decision log, the DL-941 pre-check sheet, the AQP-681 acceptance report,
 > the AQP-680 rehearsal record and Jira. The decisions of 2026-12-28 below are as relayed by the coordinator. Nothing here
 > is a promise of a date.
@@ -12,7 +12,7 @@
 | Release date | Not released. To be filled at release |
 | Owner | product-manager |
 | G8 decision | Not yet taken. To be filled from the CR-03 G8 record · Human approver: the DL |
-| G8 candidate | G8 candidate: <to be named by master> |
+| G8 candidate | `c6b8a60c` (full SHA `c6b8a60c2c0eb76dde256859dc29f895fa3a98bc`). The hosted preview runs it (2026-12-28) |
 | Route | **Hosted route only.** This release is not for a Windows install (see Known Issues) |
 | Builds on | Release 1 (`543cb520`, signed off 2026-12-22; see `release-notes-r1-g8.md`). Sign-off approved the product and was not a deployment, so the website's first deploy (H1) carries Release 1 together with this work |
 | Customer acceptance, CR-03 | **Accepted** on release candidate `e3dcd43f`, run on the hosted preview with invented data, 2026-12-27 (AQP-681): 34 Pass, 0 Fail, 8 Not run, no comments |
@@ -128,9 +128,9 @@ Defects found and fixed inside the new work before this release (DEF-241, DEF-24
 
 | Defect | Summary | State |
 |--------|---------|-------|
-| DEF-244 (AQP-689) | The revert preview and the revert count read each part once, so a checkpoint whose revert removes many materials no longer times out. Revert speed (95th percentile): 1,201 ms; preview: 455 ms (NFR-033, test runner) | Merged (#1238, `7c49b989`) |
+| DEF-244 (AQP-689) | The revert preview and the revert count read each part once, so a checkpoint whose revert removes many materials no longer times out. On the G8 candidate, with 101 materials removed (95th percentile): revert 1,409.2 ms, preview 419.7 ms (NFR-033, test runner) | Merged (#1238, `7c49b989`) |
 | DEF-248 (AQP-693) | The Customers list shows 50 customers at a time, with **Show 50 more**; the search still covers the whole list. If an import is saved but its result cannot be shown, the screen says so ("The import finished, but we could not show the result.") and points to the audit log. A workbook is refused whole, and the merged cells are named, when a merge starts in row 1 and spans two or more columns, or covers a customer data column (Customer Code to GSTIN). A merge in one column only, in S.No or in a column of your own, is ignored | Merged (#1239, `b0872c12`) |
-| DEF-245 (AQP-690) | The words on the checkpoint screens are matched to the approved mock-up | Merging before the candidate |
+| DEF-245 (AQP-690), with DEF-250 (AQP-695) folded in | The words on the checkpoint screens are matched to the approved mock-up (SCR-21). When a checkpoint is already gone at **Restore** or **Delete permanently**, the page says so above the list. When the portal gives no answer, the message has a title and an explanation. The browser tab is named "Checkpoints" | Merged (#1242, `c6b8a60c`) |
 
 ## Known Issues & Workarounds
 
@@ -140,9 +140,9 @@ Defects found and fixed inside the new work before this release (DEF-241, DEF-24
 |----|-------|-----------|-------------|
 | R-1 | A revert while an estimate is Approved: **not seen by hand; relies on the automated tests.** Accepted as a risk | None | None |
 | R-4 | Checkpoint screens on a tablet: **not seen by hand; relies on the automated tests.** Accepted as a risk | If a screen looks wrong on a tablet, use a computer | None |
-| R-2 | A revert that changes fields or formulas was not seen by hand at acceptance. The DL runs it on the G8 candidate once it is deployed. **result: <pending>** | None | Depends on the result |
-| R-3 | The revert window, delete window and Deleted checkpoints on a phone were not seen by hand at acceptance. The DL runs it on the G8 candidate once it is deployed. **result: <pending>** | If a button cannot be reached on a phone, use a computer | Depends on the result |
-| NFR-033 (RISK-067) | The revert speed target (95 of 100 reverts within 5 seconds) is **not yet judged on the real host.** Test-runner readings pass (latest on the revert code, with DEF-244: revert 1,201 ms, preview 455 ms) but say nothing about the host. CR-03 releases now | None needed | Stays open until H1 |
+| R-2 | A revert that changes fields or formulas was not seen by hand at acceptance. The DL runs it on the G8 candidate on the hosted preview. **result: <pending>** | None | Depends on the result |
+| R-3 | The revert window, delete window and Deleted checkpoints on a phone were not seen by hand at acceptance. The DL runs it on the G8 candidate on the hosted preview. **result: <pending>** | If a button cannot be reached on a phone, use a computer | Depends on the result |
+| NFR-033 (RISK-067) | The revert speed target (95 of 100 reverts within 5 seconds) is **not yet judged on the real host.** Test-runner readings pass (on the G8 candidate: revert 1,266.3 ms, preview 407.7 ms) but say nothing about the host. CR-03 releases now | None needed | Stays open until H1 |
 | DEF-087, DEF-163 (Sev-2, Windows route and safe database updates) | Carried on the DL's word until the local install test (**KG-12**). **This release is for the hosted route only** | Do not use it on a Windows install | The local install test, if the customer chooses a local install |
 | DEF-173 (Sev-2, local folder paths for a network folder) | **Closed by QA on 2026-12-28.** The network folder accepts local, network and mapped-drive paths and web addresses, checked by unit and end-to-end tests in CI. The update check on an installed server was **not run**; it is added to the local install test (**KG-12**) | None needed | The update check, with KG-12 |
 
@@ -172,8 +172,22 @@ The full text and workarounds are in `release-notes-r1-g8.md`. They were not re-
 the revert now also answers "Something changed since you opened this." when a customer with no rate row is added between the
 preview and the revert (#1231), and an unused text was removed (#1232). The upgrade pre-flight also changed (#1230, #1235),
 as did the screen fixes DEF-171, DEF-236, DEF-237, DEF-240 and DEF-241. The fixes from the final review (DEF-244, DEF-245,
-DEF-248) also come after that run, and DEF-244 changes the revert and its preview. The full regression of the named G8
-candidate is still to be recorded.
+DEF-248) also come after that run: DEF-244 changes the revert and its preview, and DEF-245 the checkpoint screens. The
+automated regression below covers them; the hand checks on the candidate are still open.
+
+## Automated regression on the G8 candidate
+
+Run on `c6b8a60c` on 2026-12-28. The record is `docs/07-qa/g8-candidate-regression.md`, C1 to C4.
+
+| Check | Result |
+|-------|--------|
+| CI (C1, run 52326147678) | **Pass.** All seven jobs green. Unit: 15,664 tests passed; unit and integration: 22,511 passed; end-to-end at three screen widths: 3,345 passed, 185 skipped (as before), 0 failed, 0 flaky |
+| Windows package (C1, run 52326147538) | **Pass** (supporting only; this release is for the hosted route) |
+| Nightly (C2, run 52326201417) | **Pass under DL-994.** Every job green except "CI feedback time", which is red on its time target only (95th percentile 37 m 01 s against 10 minutes; RISK-023) |
+| NFR-033 revert and preview speed (C3, run 52326207904) | **Pass, of record.** 95th percentile: revert 1,266.3 ms (limit 5,000), preview 407.7 ms (limit 2,000). With 101 materials removed: revert 1,409.2 ms, preview 419.7 ms. These are test-runner readings, not the real host (RISK-067) |
+| DEF-244 verification (C4) | **Pass.** Verified on the candidate. Speed is measured up to 101 removed materials; larger cases are only shown not to time out |
+
+The screen checks of DEF-245 and DEF-248 and the DL's session are still open.
 
 ## Breaking Changes / Migration Steps
 
