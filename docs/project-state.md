@@ -3,6 +3,89 @@
 > Single source of truth for where the project stands. Maintained by `orchestrator`
 > (progress) and `master` (gate decisions). Every agent reads this first.
 
+## Daily update (2026-12-27, later: CR-03 accepted by the customer, AQP-688 merged, master for the coordinator)
+
+- **Merged since the entry below:**
+  - **AQP-667 #1230 as `71b5d8e7`:** the #1199 migration pre-flight follow-ups.
+  - **Records-x #1234 as `053d203d`:** master's NO-GO, remediation (a), then GO (DL-981).
+  - **AQP-688 #1235 as `f15a1c36`:** DEF-243. The pre-flight now waits for the connection and says why it failed. Its focused review was APPROVE WITH COMMENTS (DL-983).
+- **AQP-681 ACCEPTED** by the customer on `e3dcd43f`, with no comments. The result was 34 Pass, 0 Fail and 8 Not run. Jira AQP-681 is Done (DL-984). QA's residual risks R-1 to R-6 are in the G8 inputs below.
+- **AQP-688 stays open** until the hosted pre-deploy log confirms the fix, because the cause is unproven. The DL has the re-try steps. The re-try's sync moves the preview off `e3dcd43f`.
+- **Update, the same day: the AQP-688 hosted re-try PASSED (DL-985), and AQP-688 closes as fixed (master's ruling, DL-986).** It passed at the first attempt, so the cause stays unproven and is carried as RR-243 in the G8 inputs. The preview now runs app code `f15a1c36`, so it is off the RC `e3dcd43f` (QA's R-6). The architect's `8b1fc37f` puts the hosted pre-flight back in use.
+- **Clearances (DL-982):** `fix/AQP-688-preflight-hosted` and `docs/AQP-1-records-y` (#1236, docs only), both from the DL on 2026-12-27.
+- **Decisions in this records PR:** DL-981 to DL-986.
+
+## CR-03 G8 inputs (master, 2026-12-27)
+
+Kept for the CR-03 G8 recommendation. Master recommends; the DL approves. This list holds evidence and residual risks, not a decision.
+
+- **Acceptance:** CR-03 is ACCEPTED by the customer on the RC `e3dcd43f` (AQP-681, DL-984). AQP-680, the restore rehearsal, is ACCEPT (Jira comment 16022, DL-978).
+- **AQP-688 (DEF-243, Sev-2): closed as fixed (DL-986).** The hosted re-try passed on 2026-12-27 (DL-985). **Residual risk RR-243** (owner: orchestrator):
+  - (a) the G8 candidate's hosted pre-deploy log is read for the pre-flight line;
+  - (b) any pre-flight failure, on any route, opens a new defect linked to DEF-243, with its `Diagnostic` line, and the old command is the hosted fallback;
+  - (c) G8 lists the cause as unproven, because the check passed at its first attempt.
+  - The Windows question from DL-981 is part of RR-243.
+- **Preview commit:** app code `f15a1c36` (DL-985), after the RC `e3dcd43f`. The code difference is #1230 and #1235 only, the migration pre-flight and `probeConnection`, and R-6 covers it.
+- **Open hardening PRs (2026-12-27):**
+  - #1225 (DEF-237);
+  - #1232 (#1228);
+  - #1233 (DEF-236);
+  - #1231 (#1217; it needs its NFR-033 reading);
+  - #1220 (DEF-241);
+  - #1221 (DEF-171);
+  - #1223 (DEF-240).
+  - Also issue #1229.
+- **QA's residual risks** (`docs/07-qa/AQP-681-acceptance-report.md`, section 5):
+  - R-1: no hand check against an Approved estimate (AC-CR3-7, 8).
+  - R-2: no hand-run revert that changes fields or formulas (O3 to O5).
+  - R-3: P2 and P3 not run, although an iPhone was available.
+  - R-4: P4 not run (no tablet).
+  - R-5: AQP-680's R7 waits for the CR-03 release notes.
+  - R-6: the G8 candidate after `e3dcd43f` needs its full regression.
+
+## Daily update (2026-12-26 and 2026-12-27, pause 30 and its resume, CR-03 RC on the preview, master for the coordinator)
+
+- **Merged since the entry below:**
+  - **AQP-687 #1224 as `6ec756c8`:** DEF-242, the words for older checkpoints that hold the configuration only.
+  - **AQP-674 #1227 as `950da66a`:** the #1213 revert dialog follow-ups (QLT-05 words, DL-974) and SCR-21 matched to its mock-up.
+  - **AQP-662 #1222 as `e3dcd43f`:** DEF-235, a focused field is scrolled clear of the sticky bars.
+  - **Records-w #1226 as `26eee3fe`:** DL-967 to DL-973 and the docs batch, on master's CONDITIONAL GO.
+- **CR-03 RC = `e3dcd43f` (DL-978).** On 2026-12-27 the DL updated the hosted preview with the update sheet: Q1 1/0/0/6/5, Q2 0/0/true, Q3 after the deploy 1/0/6/6/t. All 6 checkpoints are untouched. The deploy ran with the old pre-deploy command, and the CR-03 migration applied without error. It replaces the earlier candidate `950da66a`.
+- **AQP-681:** the customer acceptance run started on the preview on 2026-12-27.
+- **AQP-680:** the restore rehearsal is ACCEPT (Jira comment 16022). It holds for the RC, as no migration, deploy or script file changed after its tree (DL-978). R7 waits for the CR-03 release notes.
+- **DEF-243 (AQP-688, Sev-2), DL-979:** the #1197 pre-deploy command failed on the preview at `migrate-preflight`. The DL restored the old command, so the preview is safe. The hosted pre-flight is suspended (`ba0849f3`). dev1 fixes it on `fix/AQP-688-preflight-hosted`. Master's notes: the branch needs the DL's DL-841 clearance (DEF-243 is not on the DL-970 list), and it is a §9 (2) story with one focused review.
+- **Released after the sync (DL-980):** #1230 (AQP-667), #1231 (AQP-682) and #1233 (AQP-663), merged one at a time on green.
+- **Still open:** #1220 (DEF-241), #1221 (DEF-171), #1223 (DEF-240), #1225 (DEF-237) and issue #1229 (the queue and filter title check).
+- **Decisions in this records PR:** DL-974 to DL-980.
+- **Disk:** about 22.4 GB free on C: after five old worktrees were removed (DL-976). The `ux-n4` folder is still on disk and needs the coordinator's follow-up.
+
+## Daily update (2026-12-25, hardening window after the pause 29 resume, orchestrator)
+
+- **Merged since the entry below:**
+  - **AQP-682 #1216 as `45167604`:** a revert now writes the per-record `master.*` audit entries, which closes CLS-01.
+  - **AQP-685 #1218 as `4717eecc`:** a revert gives default rates to every customer. This was QLT-03 of the #1216 review, and the DL chose to fix it before G8. It had one focused review and the NFR-033 reading of record (revert p95 884 ms, preview p95 219 ms, run 51709974043). The as-built notes are in architecture 0.91 and ADR-022. The remaining follow-ups are in #1217. Condition C-676-2 still holds: the final review re-checks AQP-685 and #1217.
+  - **AQP-665 #1219 as `2528e6ac`:** DEF-238 is fixed (the deadline time field keeps the second digit on Assign and Reassign). It was merged on green during pause 29.
+- **Decisions in this records PR:** DL-967 to DL-973. They cover:
+  - master's CONDITIONAL GO to close AQP-676 (DL-967);
+  - fixing QLT-03 before G8 (DL-968);
+  - the branch clearances, including the standing one for hardening fix branches (DL-969, DL-970);
+  - the import lock sentence (DL-971, DEF-241);
+  - no CR-03 revert has run on the hosted preview yet (DL-972);
+  - the older-checkpoint words (DL-973, DEF-242).
+- **In CI, merged one at a time on green (strict mode):**
+  - #1224 (AQP-687, DEF-242): first, because the DL's AQP-681 steps follow it;
+  - #1222 (AQP-662, DEF-235), then DEF-236;
+  - #1223 (AQP-684, DEF-240);
+  - #1220 (AQP-686, DEF-241);
+  - #1221 (AQP-537, DEF-171): focused review, approve with comments.
+- **DEF-237 (AQP-664):** draft #1225 holds only the production-server title E2E, so that the red run can show CI reproduces the blank title (condition C1). The fix commit goes on top after the red run. If CI cannot reproduce it, the PR does not merge on green.
+- **Still working:**
+  - #1213 QLT-05: local checks, then a focused review.
+  - AQP-680 restore rehearsal: R8 item 4 is left. R7 waits for release notes.
+  - #1199, DEF-188 (c3b, not built) and DEF-236 follow.
+- **With the DL:** the AQP-681 acceptance steps after #1224, the release-ready note, and the pre-deploy command change.
+- **Disk:** about 21 GB free on C:, just above the 20 GB floor. All hardening worktrees are kept until the window ends.
+
 ## Daily update (2026-12-24, later: every CR-03 code story merged, C3-6a found CLS-01, orchestrator)
 
 - **Merged since the entry below:**

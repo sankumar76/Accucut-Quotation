@@ -15,6 +15,7 @@ import {
   resultEstimateSentences,
   revertedTitle,
   UNDO_AFTER,
+  UNDO_AFTER_CONFIGURATION_ONLY,
   UNDO_LINK,
   UNDO_QUESTION,
 } from './revert-texts';
@@ -58,7 +59,7 @@ export function RevertedNoticeBody({ name, baseVersion, result, onUndo, undoPres
         <Button variant="ghost" className="inline-flex px-s-1 underline" data-action="undo" aria-haspopup="dialog" {...(undoPressed ? ({ 'aria-busy': true } as const) : {})} onClick={(event) => onUndo(event.detail === 0)}>
           {UNDO_LINK}
         </Button>
-        {UNDO_AFTER}
+        {result.scope === 'configuration-only' ? UNDO_AFTER_CONFIGURATION_ONLY : UNDO_AFTER}
       </span>
     </Notice>
   );

@@ -170,6 +170,95 @@ export function settleSegments(segments: TimeSegments): TimeSegments {
   };
 }
 
+/**
+ * What one handler of a time field did: the parts now, the 24-hour value to give the form (`null` when it is the one the form already has, `''` for no time), and whether the focus moves on to the next part.
+ */
+export interface TimeInputResult {
+  readonly segments: TimeSegments;
+  readonly value: string | null;
+  readonly advance: boolean;
+}
+
+/** The input handling of a time field, without the page (see `createTimeInput`). */
+export interface TimeInput {
+  /** The latest parts: what the last handler left, not what the last drawing showed. */
+  readonly segments: TimeSegments;
+  /** The form gave a new value (a time to start from, a reset): the parts follow it. The form already has it, so nothing is given back, and a first digit that is waiting stays waiting. */
+  reset(segments: TimeSegments): void;
+  /** The text a part holds after a change, from a person typing: a character, or an emptied part. */
+  type(segment: Segment, text: string): TimeInputResult;
+  /** Up (`1`) or Down (`-1`) on a part. */
+  step(segment: Segment, direction: 1 | -1): TimeInputResult;
+  /** Backspace or Delete on a part. */
+  clear(segment: Segment): TimeInputResult;
+  /** The focus came to a part: a first digit typed before is no longer waiting for a second. */
+  enter(): void;
+  /** The focus left a part: a first digit that was waiting is settled (`settleSegments`). */
+  leave(): TimeInputResult;
+}
+
+/**
+ * The input handling of a time field with no page (DEF-238, AQP-665). It holds the latest parts and the first digits that are waiting, and every handler reads and writes them here. This matters because a box that
+ * is completed moves the focus to the next one inside the same event, so the box that loses the focus runs its blur handler **before** the page is drawn again: a handler that read the parts of the last drawing
+ * settled a half-typed digit that the typing had just replaced, and wrote it over the new one (11:35 became 11:03, and 09 emptied the hours). The component draws what these results say and gives the form
+ * `value` when it is not `null`.
+ */
+export function createTimeInput(initial: TimeSegments): TimeInput {
+  let segments = initial;
+  let known = formatTime24(initial);
+  const pending = { hour: false, minute: false };
+
+  const forget = (): void => {
+    pending.hour = false;
+    pending.minute = false;
+  };
+  const result = (next: TimeSegments, advance = false): TimeInputResult => {
+    segments = next;
+    const formatted = formatTime24(next);
+    const value = formatted === known ? null : formatted;
+    known = formatted;
+    return { segments: next, value, advance };
+  };
+
+  return {
+    get segments() {
+      return segments;
+    },
+    reset(next) {
+      segments = next;
+      known = formatTime24(next);
+    },
+    type(segment, text) {
+      if (text === '') {
+        forget();
+        return result(clearSegment(segment, segments));
+      }
+      const typed = insertedCharOf(segments[segment], text);
+      if (segment === 'period') return result(typePeriodLetter(segments, typed) ?? segments);
+      const typing = typeDigit(segment, segments, pending[segment], typed);
+      pending[segment] = typing.pending;
+      return result(typing.segments, typing.advance);
+    },
+    step(segment, direction) {
+      forget();
+      return result(stepSegment(segment, segments, direction));
+    },
+    clear(segment) {
+      forget();
+      return result(clearSegment(segment, segments));
+    },
+    enter() {
+      forget();
+    },
+    leave() {
+      forget();
+      const settled = settleSegments(segments);
+      // The same object when nothing changed, so the page has nothing to draw again.
+      return result(settled.hour === segments.hour && settled.minute === segments.minute ? segments : settled);
+    },
+  };
+}
+
 /** What a part tells assistive technology (`role="spinbutton"`): the number, its least and greatest, and the words. `now` is absent while the part is empty. */
 export interface SegmentAria {
   readonly now: number | undefined;

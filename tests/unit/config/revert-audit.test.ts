@@ -70,6 +70,6 @@ describe('AC-C34-4: the after column of a revert entry', () => {
 
   it('says that no new version was made when the fields and formulas did not change, and still gives the counts', () => {
     const after = { version: 9, copiedFrom: null, masters: true, counts: counts({ treatments: { changed: 0, added: 1, removed: 0 } }) };
-    expect(describeRevertEntryAfter(after)).toBe('Version 9 (no new version made). Master data restored (CR-03), as counts: Treatment / Color list 0 changed, 1 added, 0 removed');
+    expect(describeRevertEntryAfter(after)).toBe('Version 9 stays (the fields and formulas did not change). Master data restored (CR-03), as counts: Treatment / Color list 0 changed, 1 added, 0 removed');
   });
 });

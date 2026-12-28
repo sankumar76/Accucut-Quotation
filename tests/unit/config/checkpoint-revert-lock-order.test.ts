@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { automaticCheckpointName } from '@/lib/config/auto-checkpoint-name';
-import { hashMasterSnapshot } from '@/lib/config/master-snapshot-hash';
+import { hashMasterSnapshot, hashRevertBase } from '@/lib/config/master-snapshot-hash';
 import type { MasterSnapshot, SnapshotMaterial } from '@/lib/config/master-snapshot';
 import { removedMaterialIds } from '@/lib/config/revert-plan';
 import type { ConfigRepository, ConfigVersionRecord } from '@/server/repositories/config-repository';
@@ -63,13 +63,24 @@ interface Recorded {
   readonly storedReads: string[];
   /** The number of arguments of every `verifyStepUp` call: the caller and the password, never a transaction (C30 (g)). */
   readonly stepUpArguments: number[];
+  /** The transaction the table locks were taken on and the one the customers were listed on: they must be one, the revert's own (QLT-03 of the review of PR 1218). */
+  readonly lockTx: unknown[];
+  readonly customerListTx: unknown[];
   /** The options of every apply: the apply reads the customer cells from the stored snapshot it is told (A4), so that ID must be the locked checkpoint's. */
   readonly applied: Array<Parameters<MasterRevertRepository['applyMasterSnapshot']>[3]>;
 }
 
 /** The service over spies: a target that holds master data (`target`), today's masters (`today`), and every call of the revert's statements logged in order. */
-function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown, options: { readonly stepUpFails?: Error; readonly targetHidden?: boolean; readonly openEstimatesByMaterial?: ReadonlyMap<string, number> } = {}) {
-  const recorded: Recorded = { events: [], isolations: [], budgets: [], locked: [], storedReads: [], stepUpArguments: [], applied: [] };
+interface WorldOptions {
+  readonly stepUpFails?: Error;
+  readonly targetHidden?: boolean;
+  readonly openEstimatesByMaterial?: ReadonlyMap<string, number>;
+  /** Every customer row today, as the revert lists them; none by default. */
+  readonly customerIds?: ReadonlyArray<string>;
+}
+
+function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionWith?: unknown, options: WorldOptions = {}) {
+  const recorded: Recorded = { events: [], isolations: [], budgets: [], locked: [], storedReads: [], stepUpArguments: [], lockTx: [], customerListTx: [], applied: [] };
   const versions: ConfigVersionRecord[] = [{ id: VERSION_ID, number: 1, snapshot: seedConfig, createdBy: null, reason: 'Invented', createdAt: new Date('2026-11-05T09:00:00.000Z') }];
   const configurations: ConfigRepository = {
     insertSeedVersionIfNone: () => Promise.resolve(false),
@@ -96,8 +107,9 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
     },
   };
   const masterRevert: MasterRevertRepository = {
-    lockMasters: () => {
+    lockMasters: (tx) => {
       recorded.events.push('lock-masters');
+      recorded.lockTx.push(tx);
       return Promise.resolve();
     },
     lockMaterialsForRemoval: (ids) => {
@@ -110,7 +122,11 @@ function world(today: MasterSnapshot, target: MasterSnapshot, rejectTransactionW
       return Promise.resolve(options.openEstimatesByMaterial ?? new Map());
     },
     listHeldNames: () => Promise.resolve({ materials: [], treatments: [] }),
-    listCustomerIds: () => Promise.resolve([]),
+    listCustomerIds: (tx) => {
+      recorded.events.push('list-customers');
+      recorded.customerListTx.push(tx);
+      return Promise.resolve(options.customerIds ?? []);
+    },
     listCustomerLabels: () => Promise.resolve(new Map()),
     applyMasterSnapshot: (_target, _actor, _tx, applyOptions) => {
       recorded.applied.push(applyOptions);
@@ -161,7 +177,7 @@ describe('QLT-01: the revert locks the materials it will remove, after the table
   it('runs the target lock, the six table locks, the row locks on exactly those materials, the count under the locks, then the password, then the apply (Addendum 5 point 1: no early read, no count before the locks)', async () => {
     const w = world(today, target);
     await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
-    expect(w.recorded.events).toEqual(['lock-target', 'lock-masters', 'lock-materials', 'count-under-locks', 'password', 'apply']);
+    expect(w.recorded.events).toEqual(['lock-target', 'lock-masters', 'list-customers', 'lock-materials', 'count-under-locks', 'password', 'apply']);
     expect([...defined(w.recorded.locked[0])].sort()).toEqual([ADDED_LATER, DELETED_THEN].sort());
   });
 
@@ -227,7 +243,7 @@ describe('Addendum 5 point 1 (DL-962 C30, C32): one read under the locks, the pa
   it('a base that moved is 409 REVERT_BASE_CHANGED after the locks and before the password is asked', async () => {
     const w = world(today, target);
     await expect(w.service.revertToCheckpoint(ADMIN, TARGET_ID, { ...w.request, baseVersion: 2 })).rejects.toMatchObject({ httpStatus: 409, code: REVERT_BASE_CHANGED_CODE });
-    expect(w.recorded.events).toEqual(['lock-target', 'lock-masters']);
+    expect(w.recorded.events).toEqual(['lock-target', 'lock-masters', 'list-customers']);
     expect(w.recorded.stepUpArguments).toEqual([]);
   });
 
@@ -242,7 +258,31 @@ describe('Addendum 5 point 1 (DL-962 C30, C32): one read under the locks, the pa
     const refused = world(today, target, undefined, { openEstimatesByMaterial: new Map([[ADDED_LATER, 1]]) });
     await expect(refused.service.revertToCheckpoint(ADMIN, TARGET_ID, refused.request)).rejects.toMatchObject({ httpStatus: 422, code: 'REVERT_REFUSED' });
     expect(refused.recorded.stepUpArguments).toEqual([]);
-    expect(refused.recorded.events).toEqual(['lock-target', 'lock-masters', 'lock-materials', 'count-under-locks']);
+    expect(refused.recorded.events).toEqual(['lock-target', 'lock-masters', 'list-customers', 'lock-materials', 'count-under-locks']);
+  });
+
+  it('lists the customers on the revert\'s own transaction, under the six table locks and before the password (QLT-03 of the review of PR 1218)', async () => {
+    const w = world(today, target);
+    await w.service.revertToCheckpoint(ADMIN, TARGET_ID, w.request);
+    const events = w.recorded.events;
+    expect(events.indexOf('list-customers')).toBeGreaterThan(events.indexOf('lock-masters'));
+    expect(events.indexOf('list-customers')).toBeLessThan(events.indexOf('password'));
+    expect(w.recorded.customerListTx).toHaveLength(1);
+    expect(w.recorded.customerListTx[0]).toBeDefined();
+    expect(w.recorded.customerListTx[0]).toBe(w.recorded.lockTx[0]);
+  });
+
+  it('a customer with no rate row that is not in the base the screen showed is 409 REVERT_BASE_CHANGED before the password; the base that holds it goes through (QLT-02 of the review of PR 1218)', async () => {
+    const created = '00000000-0000-4000-8000-0000000000f1';
+    const stale = world(today, target, undefined, { customerIds: [created] });
+    // `stale.request` is the base of a preview made before the customer existed: the snapshot's hash, which a customer with no rate row does not move.
+    await expect(stale.service.revertToCheckpoint(ADMIN, TARGET_ID, stale.request)).rejects.toMatchObject({ httpStatus: 409, code: REVERT_BASE_CHANGED_CODE });
+    expect(stale.recorded.stepUpArguments).toEqual([]);
+    expect(stale.recorded.events).not.toContain('apply');
+
+    const seen = world(today, target, undefined, { customerIds: [created] });
+    await seen.service.revertToCheckpoint(ADMIN, TARGET_ID, { ...seen.request, baseMasterState: hashRevertBase(today, [created]) });
+    expect(seen.recorded.events).toContain('apply');
   });
 
   const STEP_UP_ERRORS: ReadonlyArray<readonly [string, Error, number]> = [

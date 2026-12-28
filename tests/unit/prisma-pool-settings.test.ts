@@ -1,7 +1,7 @@
 import type { PoolConfig } from 'pg';
 import { describe, expect, it } from 'vitest';
 
-import { DATABASE_CLIENT_KINDS, poolConfigFor, POOL_SETTINGS } from '@/server/repositories/prisma-client';
+import { DATABASE_CLIENT_KINDS, poolConfigFor, POOL_SETTINGS, probeConnection } from '@/server/repositories/prisma-client';
 
 import { testPoolConfig } from '../support/test-prisma-client';
 
@@ -56,5 +56,12 @@ describe('pool settings per kind (R4)', () => {
 
   it('keeps pool settings out of the connection string', () => {
     expect(poolConfigFor('worker', URL_FOR_TEST).connectionString).toBe(URL_FOR_TEST);
+  });
+});
+
+describe('probeConnection (DEF-243)', () => {
+  it('lets the driver\'s own error through with its Node code, which the Prisma adapter would replace', async () => {
+    // Nothing listens on port 1.
+    await expect(probeConnection('script', URL_FOR_TEST)).rejects.toMatchObject({ code: 'ECONNREFUSED' });
   });
 });

@@ -27,6 +27,8 @@ export interface NoticeProps {
   /** Bold first line. Optional: a short notice can be one sentence in `children`. */
   readonly title?: string;
   readonly children?: ReactNode;
+  /** Another icon than the tone's, where a mock-up draws one (the warning triangle of the revert dialog, SCR-21). */
+  readonly icon?: LucideIcon;
   /** Overrides the default live-region role of the tone. `'none'` draws no role at all, for a notice inside a live region that is already in the page (a status inside a status is read twice). */
   readonly role?: 'alert' | 'status' | 'none';
   readonly className?: string;
@@ -40,8 +42,8 @@ export interface NoticeProps {
  * success with `role="status"`. Every notice wraps an unbroken name (`BREAK_LONG_NAMES`, ux-spec 6.0 "Names wrap"; AQP-275, DEF-030), so no
  * caller adds the class.
  */
-export function Notice({ tone, title, children, role, className, focusId }: NoticeProps) {
-  const glyph = TONE_ICON[tone];
+export function Notice({ tone, title, children, icon, role, className, focusId }: NoticeProps) {
+  const glyph = icon ?? TONE_ICON[tone];
   const liveRole = role === 'none' ? undefined : (role ?? TONE_ROLE[tone]);
   return (
     <Alert tone={tone} role={liveRole} className={cn(BREAK_LONG_NAMES, focusId === undefined ? undefined : 'outline-none', className)} {...(focusId === undefined ? {} : { id: focusId, tabIndex: -1 })}>
